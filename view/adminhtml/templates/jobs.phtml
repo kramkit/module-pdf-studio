@@ -1,0 +1,163 @@
+<?php
+/** @var \KramKit\PdfStudio\Block\Adminhtml\Jobs $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$data = $block->viewData();
+$plan = $data['plan'];
+$filters = $data['filters'];
+$label = static fn($key, $value) => __($data['options'][$key][$value] ?? $value);
+$size = static fn($bytes) => $bytes ? __('%1 KiB', number_format($bytes / 1024, 1)) : '—';
+$pagination = static function ($page) use ($escaper) {
+    if (!$page['prev'] && !$page['next']) {
+        return;
+    }
+    ?>
+    <nav class="kkj-pages">
+        <?php if ($page['prev']): ?><a href="<?= $escaper->escapeUrl($page['prev']) ?>"><?= $escaper->escapeHtml(__('Previous')) ?></a><?php endif ?>
+        <span><?= $escaper->escapeHtml(__('Page %1', $page['page'])) ?></span>
+        <?php if ($page['next']): ?><a href="<?= $escaper->escapeUrl($page['next']) ?>"><?= $escaper->escapeHtml(__('Next')) ?></a><?php endif ?>
+    </nav>
+    <?php
+};
+?>
+<div class="kkjobs" data-mage-init='{"KramKit_PdfStudio/js/jobs":{}}'>
+    <?php if ($plan): ?>
+    <section class="kkj-plan">
+        <h2><?= $escaper->escapeHtml(__('Prepare a background print job')) ?></h2>
+        <p><?= $escaper->escapeHtml(__('%1 selected records · One ZIP archive · Combined PDFs split every 25 records', count($plan['ids']))) ?></p>
+        <?php if (!empty($plan['creditIssue'])): ?>
+            <p role="status"><?= $escaper->escapeHtml(__('Only ordinary PDFs are available for this selection. %1', $plan['creditIssue'])) ?></p>
+        <?php endif ?>
+        <?php if (!$data['choices'] || ($plan['origin'] === 'product' && !$data['stores'])): ?>
+        <p role="alert"><?= $escaper->escapeHtml(__('Check your print permissions and enable document generation for an active store view.')) ?></p>
+        <?php else: ?>
+        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/submit')) ?>" class="kkj-fields">
+            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($data['formKey']) ?>">
+            <input type="hidden" name="ids" value="<?= $escaper->escapeHtmlAttr(implode(',', $plan['ids'])) ?>">
+            <label><?= $escaper->escapeHtml(__('Document and format')) ?>
+                <select required name="output">
+                    <?php foreach ($data['choices'] as $type => $formats): ?>
+                        <optgroup label="<?= $escaper->escapeHtmlAttr($label('kind', $type)) ?>">
+                            <?php foreach ($formats as $format => $text): ?>
+                                <option value="<?= $escaper->escapeHtmlAttr($type . '/' . $format) ?>"><?= $escaper->escapeHtml(__('%1 · %2', $label('kind', $type), __($text))) ?></option>
+                            <?php endforeach ?>
+                        </optgroup>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <?php if ($plan['origin'] === 'product'): ?>
+                <label><?= $escaper->escapeHtml(__('Store view')) ?>
+                    <select required name="store">
+                        <?php foreach ($data['stores'] as $id => $store): ?>
+                        <option value="<?= (int)$id ?>" <?= $id == $plan['store'] ? 'selected' : '' ?>><?= $escaper->escapeHtml($store) ?></option>
+                        <?php endforeach ?>
+                    </select>
+                </label>
+            <?php endif ?>
+            <button type="submit" class="kkj-primary"><?= $escaper->escapeHtml(__('Queue print job')) ?></button>
+            <a href="<?= $escaper->escapeUrl($data['refresh']) ?>"><?= $escaper->escapeHtml(__('Discard selection')) ?></a>
+        </form>
+        <?php endif ?>
+    </section>
+    <?php endif ?>
+    <section>
+        <header><div>
+            <h2><?= $escaper->escapeHtml(__('My print jobs')) ?></h2>
+            <p><?= $escaper->escapeHtml(__('Magento cron prepares your files. You can leave this page and return to download them before expiry. All times are UTC.')) ?></p>
+        </div><a class="kkj-action" data-refresh href="<?= $escaper->escapeUrl($data['refresh']) ?>"><?= $escaper->escapeHtml(__('Refresh')) ?></a></header>
+        <div data-print-list aria-live="polite">
+            <?php if (!$data['jobs']): ?>
+                <div class="kkj-empty"><strong><?= $escaper->escapeHtml(__('No current print jobs')) ?></strong>
+                    <p><?= $escaper->escapeHtml(__('Select up to 250 records in Orders, Invoices, Credit Memos, Shipments or Products. Open Actions and choose Prepare Background Print Job.')) ?></p>
+                </div>
+            <?php endif ?>
+            <?php foreach ($data['jobs'] as $job):
+                $id = (int)$job['job_id'];
+                $state = $job['status'];
+                $active = in_array($state, ['queued', 'running'], true);
+                $actions = $active ? ['cancel' => __('Cancel')] : ['remove' => __('Remove')];
+                if ($job['allowed'] && $state === 'failed' && (int)$job['attempt'] < 3) {
+                    $actions = ['retry' => __('Retry')] + $actions;
+                }
+                ?>
+                <article <?= $active ? 'data-active' : '' ?>>
+                    <div><strong><a href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/index', ['_query' => ['job_id' => $id], '_fragment' => 'kkj-history'])) ?>" title="<?= $escaper->escapeHtmlAttr(__('Show history for job #%1', $id)) ?>">#<?= $id ?></a> · <?= $escaper->escapeHtml($label('kind', $job['kind'])) ?></strong>
+                        <small><?= $escaper->escapeHtml($label('format', $job['format'])) ?> · <?= $escaper->escapeHtml($job['created_at']) ?></small></div>
+                    <div><span class="kkj-pill kkj-<?= $escaper->escapeHtmlAttr($state) ?>"><?= $escaper->escapeHtml($label('status', $state)) ?></span>
+                        <?= (int)$job['progress'] ?> / <?= (int)$job['total'] ?>
+                        <?php if ($active): ?><progress value="<?= (int)$job['progress'] ?>" max="<?= (int)$job['total'] ?>"></progress><?php endif ?>
+                        <?php if ($job['hint']): ?><small><?= $escaper->escapeHtml($job['hint']) ?></small><?php endif ?>
+                    </div>
+                    <div><?= $escaper->escapeHtml($state === 'ready' ? $size($job['bytes']) : __('Attempts %1 of 3', $job['attempt'])) ?>
+                        <small><?= $escaper->escapeHtml(__('Expires %1', $job['expires_at'])) ?></small></div>
+                    <div class="kkj-actions">
+                        <?php if ($job['allowed'] && $state === 'ready'): ?>
+                            <a class="kkj-primary" href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/download', ['job_id' => $id])) ?>"><?= $escaper->escapeHtml(__('Download ZIP')) ?></a>
+                        <?php endif ?>
+                        <?php foreach ($actions as $action => $text): ?>
+                            <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/manage')) ?>"
+                                <?php if ($action !== 'retry'): ?>data-confirm-action="<?= $escaper->escapeHtmlAttr($active
+                                    ? __('Cancel job #%1 and discard any partial files?', $id)
+                                    : __('Remove job #%1 and its archive? History will be retained.', $id)) ?>"<?php endif ?>>
+                                <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($data['formKey']) ?>">
+                                <input type="hidden" name="job_id" value="<?= $id ?>">
+                                <input type="hidden" name="operation" value="<?= $escaper->escapeHtmlAttr($action) ?>">
+                                <button type="submit"><?= $escaper->escapeHtml($text) ?></button>
+                            </form>
+                        <?php endforeach ?>
+                    </div>
+                </article>
+            <?php endforeach ?>
+            <?php $pagination($data['pager']['jobs_page']) ?>
+        </div>
+    </section>
+    <section id="kkj-history">
+        <header><div><h2><?= $escaper->escapeHtml(__('Export history')) ?></h2>
+            <p><?= $escaper->escapeHtml($data['audit'] ? __('All operators and channels · Up to 5,000 matching events per CSV') : __('Your events · Up to 5,000 matching events per CSV')) ?></p>
+        </div><a class="kkj-action" href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/export', ['_query' => $filters])) ?>"><?= $escaper->escapeHtml(__('Download filtered CSV')) ?></a></header>
+        <form class="kkj-fields" method="get" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/index')) ?>">
+            <?php foreach (['kind' => __('Document'), 'format' => __('Format'), 'channel' => __('Channel'), 'status' => __('Event')] as $name => $title): ?>
+                <label><?= $escaper->escapeHtml($title) ?>
+                    <select name="<?= $escaper->escapeHtmlAttr($name) ?>">
+                        <option value=""><?= $escaper->escapeHtml(__('All')) ?></option>
+                        <?php foreach ($data['options'][$name] as $value => $text): ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($value) ?>" <?= ($filters[$name] ?? '') === $value ? 'selected' : '' ?>><?= $escaper->escapeHtml(__($text)) ?></option>
+                        <?php endforeach ?>
+                    </select>
+                </label>
+            <?php endforeach ?>
+            <?php foreach (['from' => __('From'), 'to' => __('Through'), 'job_id' => __('Job ID')] as $name => $title): ?>
+                <label><?= $escaper->escapeHtml($title) ?>
+                    <input type="<?= $name === 'job_id' ? 'number' : 'date' ?>" name="<?= $escaper->escapeHtmlAttr($name) ?>" value="<?= $escaper->escapeHtmlAttr($filters[$name] ?? '') ?>">
+                </label>
+            <?php endforeach ?>
+            <button class="kkj-primary" type="submit"><?= $escaper->escapeHtml(__('Apply filters')) ?></button>
+            <a href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/index')) ?>"><?= $escaper->escapeHtml(__('Reset')) ?></a>
+        </form>
+        <div data-print-events>
+            <?php if (!$data['events']): ?>
+                <div class="kkj-empty"><?= $escaper->escapeHtml(__('No events match this view.')) ?></div>
+            <?php else: ?>
+                <div class="kkj-scroll"><table>
+                    <thead><tr>
+                        <?php foreach ([__('Time (UTC)'), __('Event'), __('Channel'), __('Document'), __('Format'), __('Records'), __('Size'), __('Operator'), __('Job')] as $heading): ?>
+                            <th scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+                        <?php endforeach ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($data['events'] as $row): ?>
+                        <tr><td><?= $escaper->escapeHtml($row['created_at']) ?></td>
+                            <td><span class="kkj-pill kkj-<?= $escaper->escapeHtmlAttr($row['status']) ?>"><?= $escaper->escapeHtml($label('status', $row['status'])) ?></span></td>
+                            <?php foreach (['channel', 'kind', 'format'] as $name): ?>
+                                <td><?= $escaper->escapeHtml($label($name, $row[$name])) ?></td>
+                            <?php endforeach ?>
+                            <td><?= (int)$row['total'] ?></td><td><?= $escaper->escapeHtml($size($row['bytes'])) ?></td>
+                            <td><?= (int)$row['owner_id'] ?: '—' ?></td><td><?= (int)$row['job_id'] ?: '—' ?></td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table></div>
+            <?php endif ?>
+            <?php $pagination($data['pager']['events_page']) ?>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,245 @@
+.kkpdf-recipes {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.kkpdf-recipe-search {
+    max-width: 34rem;
+}
+
+.kkpdf-recipes [role=status]:empty {
+    display: none;
+}
+
+.kkpdf-recipe-results h4 {
+    margin: 0 0 8px;
+}
+
+.kkpdf-recipe-grid + h4 {
+    margin-top: 20px;
+}
+
+.kkpdf-recipe-grid,
+.kkpdf-recipe-standard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kkpdf-recipe-grid li,
+.kkpdf-recipe-standard li {
+    min-width: 0;
+}
+
+.kkpdf-recipe-grid button,
+.kkpdf-recipe-standard button {
+    width: 100%;
+    height: 100%;
+    padding: 8px;
+    border: 1px solid var(--line, #c8d3d9);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink, #182027);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.kkpdf-recipe-grid button:hover,
+.kkpdf-recipe-standard button:hover {
+    border-color: var(--action, #15675b);
+    background: var(--action-wash, #edf5f2);
+}
+
+.kkpdf-recipe-grid button:focus-visible,
+.kkpdf-recipe-standard button:focus-visible {
+    outline: 2px solid var(--action, #15675b);
+    outline-offset: 2px;
+}
+
+.kkpdf-recipe-grid button {
+    display: grid;
+    grid-template-columns: 63px minmax(0, 1fr);
+    grid-template-areas: "art name" "art description";
+    gap: 3px 10px;
+    align-content: start;
+    align-items: start;
+}
+
+.kkpdf-recipe-art {
+    --recipe-ink: #376379;
+    --recipe-wash: #eaf1f5;
+    grid-area: art;
+    display: grid;
+    place-items: center;
+    height: 72px;
+    border-radius: 4px;
+    background: var(--recipe-wash);
+}
+
+.kkpdf-recipe-name {
+    grid-area: name;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.kkpdf-recipe-description {
+    grid-area: description;
+    color: var(--muted, #52626b);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+.kkpdf-recipe-paper {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: 5px 8px 1fr 4px;
+    gap: 3px;
+    width: 39px;
+    height: 53px;
+    padding: 4px;
+    border: 1px solid #9faeb5;
+    border-radius: 1px;
+    background: #fff;
+    box-shadow: 1px 2px 3px #16283225;
+}
+
+.kkpdf-recipe-head {
+    background: linear-gradient(var(--recipe-ink), var(--recipe-ink)) left center / 42% 2px no-repeat;
+    border-bottom: 1px solid var(--recipe-ink);
+}
+
+.kkpdf-recipe-details {
+    background: repeating-linear-gradient(#a6b0b6 0 1px, transparent 1px 3px) left center / 65% 6px no-repeat;
+}
+
+.kkpdf-recipe-rows {
+    background: repeating-linear-gradient(#d7dee2 0 1px, transparent 1px 4px);
+}
+
+.kkpdf-recipe-foot {
+    background: var(--recipe-ink);
+    place-self: end;
+    width: 42%;
+    height: 3px;
+}
+
+.kkpdf-recipe-art[data-art=tax] .kkpdf-recipe-rows {
+    background: repeating-linear-gradient(90deg, transparent 0 7px, #b8c5cc 7px 8px),
+        repeating-linear-gradient(#d7dee2 0 1px, transparent 1px 4px);
+}
+
+.kkpdf-recipe-art[data-art=net] .kkpdf-recipe-foot {
+    width: 62%;
+    height: 5px;
+    background: repeating-linear-gradient(var(--recipe-ink) 0 1px, transparent 1px 2px);
+}
+
+.kkpdf-recipe-art[data-art=order],
+.kkpdf-recipe-art[data-art=product] {
+    --recipe-ink: #2f6657;
+    --recipe-wash: #e8f2ed;
+}
+
+.kkpdf-recipe-art[data-art=order] .kkpdf-recipe-head {
+    background: var(--recipe-ink);
+}
+
+.kkpdf-recipe-art[data-art=credit] {
+    --recipe-ink: #7a4657;
+    --recipe-wash: #f5ebef;
+}
+
+.kkpdf-recipe-art[data-art=credit] .kkpdf-recipe-foot {
+    width: 100%;
+}
+
+.kkpdf-recipe-art[data-art=dispatch] .kkpdf-recipe-paper {
+    grid-template-rows: 5px 5px 1fr 12px;
+}
+
+.kkpdf-recipe-art[data-art=dispatch] .kkpdf-recipe-foot,
+.kkpdf-recipe-art[data-art=return] .kkpdf-recipe-foot {
+    width: 100%;
+    height: 100%;
+    border: 1px dashed var(--recipe-ink);
+    background: repeating-linear-gradient(#a6b0b6 0 1px, transparent 1px 3px) 2px 2px / 70% 6px no-repeat;
+}
+
+.kkpdf-recipe-art[data-art=packing] {
+    --recipe-ink: #43515a;
+    --recipe-wash: #e9edef;
+}
+
+.kkpdf-recipe-art[data-art=packing] .kkpdf-recipe-rows {
+    background: repeating-linear-gradient(var(--recipe-ink) 0 2px, transparent 2px 5px) left top / 2px 100% no-repeat,
+        repeating-linear-gradient(#d2dbe0 0 1px, transparent 1px 5px) right top / 80% 100% no-repeat;
+}
+
+.kkpdf-recipe-art[data-art=return] {
+    --recipe-ink: #625788;
+    --recipe-wash: #efebf5;
+}
+
+.kkpdf-recipe-art[data-art=return] .kkpdf-recipe-paper {
+    grid-template-rows: 5px 5px 1fr 8px;
+}
+
+.kkpdf-recipe-art[data-art=labels] {
+    --recipe-ink: #64553f;
+    --recipe-wash: #f3efe6;
+}
+
+.kkpdf-recipe-art[data-art=labels] .kkpdf-recipe-paper {
+    grid-template-rows: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+}
+
+.kkpdf-recipe-art[data-art=labels] .kkpdf-recipe-paper > span {
+    width: auto;
+    height: auto;
+    border: 0;
+    place-self: stretch;
+    background: repeating-linear-gradient(90deg, var(--recipe-ink) 0 1px, transparent 1px 2px)
+        left top / 100% 2px no-repeat, repeating-linear-gradient(transparent 0 4px, #b5a994 4px 5px);
+}
+
+.kkpdf-recipe-art[data-art=product] .kkpdf-recipe-rows {
+    background: linear-gradient(#c0d7cc, #c0d7cc) left top / 48% 100% no-repeat,
+        repeating-linear-gradient(#a6b0b6 0 1px, transparent 1px 4px) right top / 42% 100% no-repeat;
+}
+
+.kkpdf-recipe-art[data-art=gift] {
+    --recipe-ink: #956347;
+    --recipe-wash: #f7ede6;
+}
+
+.kkpdf-recipe-art[data-art=gift] .kkpdf-recipe-paper {
+    outline: 1px solid var(--recipe-ink);
+    outline-offset: -3px;
+    padding: 6px;
+}
+
+.kkpdf-recipe-art[data-art=gift] .kkpdf-recipe-head {
+    background-position: center;
+    border-bottom-style: double;
+}
+
+.kkpdf-recipe-art[data-art=gift] .kkpdf-recipe-foot {
+    place-self: end center;
+}
+
+.kkpdf-recipe-art[data-art=brochure] .kkpdf-recipe-paper {
+    box-shadow: 3px 3px 0 #c6d9d4, 6px 6px 0 #e3ebe9;
+}
+
+.kkpdf-recipe-art[data-art=brochure] .kkpdf-recipe-rows {
+    background: linear-gradient(140deg, #c0d5cc 50%, #28605e 50%);
+    height: 36%;
+}

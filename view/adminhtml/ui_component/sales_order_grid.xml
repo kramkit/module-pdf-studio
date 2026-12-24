@@ -1,0 +1,103 @@
+<?xml version="1.0"?>
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+  <listingToolbar name="listing_top">
+    <massaction name="listing_massaction">
+      <action name="kkpdf_order">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">order</param>
+          </url>
+          <type>kkpdf_order</type>
+          <label translate="true">Print Order (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_proforma">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">proforma</param>
+          </url>
+          <type>kkpdf_proforma</type>
+          <label translate="true">Print Pro Forma Invoice (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_gift">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">gift</param>
+          </url>
+          <type>kkpdf_gift</type>
+          <label translate="true">Print Gift Document (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_packing">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">packing</param>
+          </url>
+          <type>kkpdf_packing</type>
+          <label translate="true">Print Packing Slip (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_pick">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">pick</param>
+          </url>
+          <type>kkpdf_pick</type>
+          <label translate="true">Print Pick List (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_return">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">return</param>
+          </url>
+          <type>kkpdf_return</type>
+          <label translate="true">Print Return Form (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_pickrun">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">pickrun</param></url>
+          <type>kkpdf_pickrun</type>
+          <label translate="true">Consolidate Picking List (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_packet">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">packet</param></url>
+          <type>kkpdf_packet</type>
+          <label translate="true">Print Order and Related Documents (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_order_invoices">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">order_invoices</param></url>
+          <type>kkpdf_order_invoices</type>
+          <label translate="true">Print Invoices for Orders (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_order_shipments">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">order_shipments</param></url>
+          <type>kkpdf_order_shipments</type>
+          <label translate="true">Print Packing Slips for Orders (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_order_refunds">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">order_refunds</param></url>
+          <type>kkpdf_order_refunds</type>
+          <label translate="true">Print Credit Memos for Orders (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_queue_order">
+        <settings>
+          <url path="kkpdf/jobs/submit"><param name="origin">order</param></url>
+          <type>kkpdf_queue_order</type>
+          <label translate="true">Prepare Background Print Job</label>
+        </settings>
+      </action>
+    </massaction>
+  </listingToolbar>
+</listing>

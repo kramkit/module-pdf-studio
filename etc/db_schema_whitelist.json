@@ -1,0 +1,105 @@
+{
+    "kramkit_pdf_profile": {
+        "column": {
+            "profile_id": true,
+            "revision": true,
+            "published": true,
+            "live_type": true
+        },
+        "index": {
+            "KRAMKIT_PDF_PROFILE_LIVE_TYPE": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "kramkit_pdf_revision": {
+        "column": {
+            "profile_id": true,
+            "revision": true,
+            "payload": true,
+            "author": true,
+            "operation": true,
+            "created_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "KRAMKIT_PDF_REVISION_PROFILE_ID_KRAMKIT_PDF_PROFILE_PROFILE_ID": true
+        }
+    },
+    "kramkit_pdf_job": {
+        "column": {
+            "job_id": true,
+            "owner_id": true,
+            "kind": true,
+            "format": true,
+            "status": true,
+            "total": true,
+            "bytes": true,
+            "progress": true,
+            "selection": true,
+            "attempt": true,
+            "lease": true,
+            "reason": true,
+            "created_at": true,
+            "updated_at": true,
+            "expires_at": true
+        },
+        "index": {
+            "KRAMKIT_PDF_JOB_OWNER_ID_JOB_ID": true,
+            "KRAMKIT_PDF_JOB_STATUS_UPDATED_AT": true,
+            "KRAMKIT_PDF_JOB_EXPIRES_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "kramkit_pdf_chunk": {
+        "column": {
+            "job_id": true,
+            "piece": true,
+            "content": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "KRAMKIT_PDF_CHUNK_JOB_ID_KRAMKIT_PDF_JOB_JOB_ID": true
+        }
+    },
+    "kramkit_pdf_original": {
+        "column": {
+            "invoice_id": true,
+            "store_id": true,
+            "order_id": true,
+            "bytes": true,
+            "content": true,
+            "issued_at": true,
+            "purged_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "KRAMKIT_PDF_ORIGINAL_INVOICE_ID_SALES_INVOICE_ENTITY_ID": true
+        }
+    },
+    "kramkit_pdf_event": {
+        "column": {
+            "event_id": true,
+            "owner_id": true,
+            "kind": true,
+            "format": true,
+            "status": true,
+            "total": true,
+            "bytes": true,
+            "job_id": true,
+            "channel": true,
+            "created_at": true
+        },
+        "index": {
+            "KRAMKIT_PDF_EVENT_OWNER_ID_EVENT_ID": true,
+            "KRAMKIT_PDF_EVENT_CREATED_AT": true,
+            "KRAMKIT_PDF_EVENT_JOB_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    }
+}

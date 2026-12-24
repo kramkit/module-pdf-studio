@@ -1,0 +1,13 @@
+{
+  "acl": "KramKit_PdfStudio::settings",
+  "cache_types": [],
+  "fields": {
+    "profiles_first": {
+      "path": "kramkit_pdf/studio/profiles_first",
+      "title": "Open the Profiles workspace first",
+      "scopes": ["default"],
+      "value": true,
+      "reason": "Open profile import, export and revision history first. Use the Design tab when you want to edit the document layout."
+    }
+  }
+}

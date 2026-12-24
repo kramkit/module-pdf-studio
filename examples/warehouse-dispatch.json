@@ -1,0 +1,99 @@
+{
+    "name": "Warehouse · Dispatch",
+    "type": "shipment",
+    "title": "Dispatch manifest",
+    "theme": "ledger",
+    "store_id": 0,
+    "group_id": -1,
+    "country": "",
+    "payment_method": "",
+    "priority": 10,
+    "brand": "Studio North",
+    "address": "Dispatch centre\n24 rue des Ateliers\n75011 Paris, FR",
+    "accent": "#343F62",
+    "paper": "A4",
+    "orientation": "P",
+    "width": 210,
+    "height": 297,
+    "margin": 15,
+    "font": "dejavusans",
+    "size": 10,
+    "direction": "ltr",
+    "columns": [
+        "position",
+        "sku",
+        "name",
+        "qty",
+        "check"
+    ],
+    "attribute": "",
+    "sort": "original",
+    "barcode": "C128B",
+    "watermark": "",
+    "intro": "Verify each item against the packing slip. Mark the final column as you pack.",
+    "footer": "Dispatch desk    /    Check all quantities before sealing.",
+    "filename": "{{type}}-{{number}}",
+    "body": "",
+    "sections": [
+        {
+            "kind": "intro",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "details",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "items",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "totals",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "notes",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "body",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        }
+    ],
+    "density": "regular",
+    "show_logo": false,
+    "show_billing": false,
+    "show_delivery": true,
+    "show_payment": false,
+    "show_shipping": true,
+    "show_options": true,
+    "show_notes": false,
+    "show_totals": false,
+    "show_pages": true,
+    "stationery": "none",
+    "stationery_accent": "#254360",
+    "stationery_weight": 0,
+    "header_layout": "reverse",
+    "header_background": "solid",
+    "header_inset": 4,
+    "header_rule": "none",
+    "logo_width": 26,
+    "logo_placement": "above",
+    "logo_alignment": "auto",
+    "running_header": "reference",
+    "running_style": "band",
+    "footer_style": "tint",
+    "footer_alignment": "start"
+}

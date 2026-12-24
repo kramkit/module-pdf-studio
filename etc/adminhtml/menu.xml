@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="KramKit_PdfStudio::studio" title="KramKit PDF Studio" translate="title" module="KramKit_PdfStudio" sortOrder="65" parent="Magento_Sales::sales_operation" action="kkpdf/studio/index" resource="KramKit_PdfStudio::edit"/>
+        <add id="KramKit_PdfStudio::jobs" title="Print Jobs and History" translate="title" module="KramKit_PdfStudio" sortOrder="66" parent="Magento_Sales::sales_operation" action="kkpdf/jobs/index" resource="KramKit_PdfStudio::jobs"/>
+    </menu>
+</config>

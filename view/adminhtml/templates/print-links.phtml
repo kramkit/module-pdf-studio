@@ -1,0 +1,11 @@
+<?php /** @var \KramKit\PdfStudio\Block\Adminhtml\PrintLinks $block */ ?>
+<?php $labels = array_map(static fn($label) => __($label), \KramKit\PdfStudio\Model\OrderSet::NAMES) + ['facturx' => __('Factur-X PDF'), 'xrechnung' => __('XRechnung XML'), 'facturx_xml' => __('Factur-X XML'), 'order' => __('Order'), 'proforma' => __('Pro Forma Invoice'), 'gift' => __('Gift Document'), 'packing' => __('Packing Slip'), 'pick' => __('Pick List'), 'return' => __('Return Form'), 'invoice' => __('Invoice'), 'shipment' => __('Shipment'), 'creditmemo' => __('Credit Memo')]; ?>
+<?php if ($links = $block->links()): ?>
+<div class="admin__page-section"><strong><?= $block->escapeHtml(__('PDF Studio')) ?></strong>
+<?php foreach ($links as $type => $url): ?>
+    <a class="action-default" href="<?= $block->escapeUrl($url) ?>"><?= $block->escapeHtml(
+        isset(\KramKit\PdfStudio\Model\Invoice\Service::FORMATS[$type])
+            ? __('Export %1', $labels[$type]) : __('Print %1', $labels[$type])
+    ) ?></a>
+<?php endforeach; ?></div>
+<?php endif; ?>

@@ -1,0 +1,34 @@
+.kkjobs { --ink:#15373b; --muted:#516b70; --teal:#08665f; --line:#d8e4e3; color:var(--ink); font-size:14px; line-height:1.55; }
+.kkjobs section { border:1px solid var(--line); border-radius:12px; background:white; padding:24px; margin-bottom:22px; }
+.kkjobs h2 { margin:0; color:var(--ink); font-size:21px; font-weight:650; }
+.kkjobs p { margin:5px 0 0; color:var(--muted); }
+.kkjobs header,.kkj-actions,.kkj-pages,.kkj-fields { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.kkjobs header { justify-content:space-between; margin-bottom:16px; }
+.kkjobs a { color:var(--teal); font-weight:600; }
+.kkjobs button,.kkjobs .kkj-action,.kkjobs .kkj-primary { background:white; border:1px solid #b1c9c8; border-radius:6px; color:var(--ink); padding:8px 13px; font-size:14px; font-weight:600; line-height:20px; white-space:nowrap; }
+.kkjobs .kkj-primary { background:var(--teal); color:white; border-color:var(--teal); }
+.kkjobs :is(button,.kkj-action,.kkj-primary):hover { background:#143f42; border-color:#143f42; color:white; text-decoration:none; }
+.kkjobs :focus-visible { outline:3px solid #248fbc; outline-offset:3px; }
+.kkjobs .kkj-plan { background:#ecf7f5; border-color:#88c6bd; }
+.kkj-fields { align-items:flex-end; padding:16px 0; gap:12px; }
+.kkj-fields label { display:grid; gap:5px; font-size:12px; font-weight:600; max-width:100%; }
+.kkj-fields input,.kkj-fields select { line-height:20px; font-size:14px; font-weight:400; border-radius:6px; border:1px solid #9db8b9; background:white; height:38px; max-width:100%; color:var(--ink); padding:4px 8px; }
+.kkj-fields input[type=number] { width:95px; }
+.kkj-fields a { padding:8px; }
+.kkj-empty { background:#f4f8f8; padding:24px; text-align:center; border-radius:8px; }
+.kkjobs article { display:grid; grid-template-columns:1.1fr 1.1fr 1fr 1fr; gap:18px; align-items:center; padding:18px 0; border-top:1px solid var(--line); }
+.kkjobs small { display:block; font-size:12px; margin-top:5px; color:var(--muted); }
+.kkjobs progress { display:block; width:100%; margin-top:5px; accent-color:var(--teal); }
+.kkj-actions,.kkj-pages { justify-content:flex-end; }
+.kkj-pages { margin-top:16px; }
+.kkj-pill { display:inline-block; border-radius:5px; font-size:12px; font-weight:650; color:#405967; padding:3px 8px; margin-right:4px; background:#edf2f6; }
+.kkj-ready,.kkj-downloaded,.kkj-generated { background:#d8f6e8; color:#095448; }
+.kkj-running,.kkj-started,.kkj-retried { background:#e2edff; color:#204da3; }
+.kkj-failed { background:#fce4dd; color:#902c11; }
+.kkj-scroll { overflow:auto; }
+.kkj-scroll table { width:100%; border-collapse:collapse; text-align:left; font-size:13px; }
+.kkj-scroll th { color:var(--muted); background:#f1f6f6; }
+.kkj-scroll td,.kkj-scroll th { padding:11px 9px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.kkj-scroll tr:hover { background:#f8fbfb; }
+@media (max-width:1100px) { .kkjobs article { grid-template-columns:1fr 1fr; } }
+@media (max-width:640px) { .kkjobs article { grid-template-columns:1fr; } .kkj-actions { justify-content:flex-start; } .kkjobs section { padding:14px; } }

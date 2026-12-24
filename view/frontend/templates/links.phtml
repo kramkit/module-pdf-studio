@@ -1,0 +1,9 @@
+<?php /** @var \KramKit\PdfStudio\Block\Account\Links $block */ ?>
+<?php $labels = ['order' => __('Order'), 'invoice' => __('Invoice'), 'shipment' => __('Shipment'), 'creditmemo' => __('Credit Memo')]; ?>
+<?php $formats = ['facturx' => __('Factur-X PDF'), 'xrechnung' => __('XRechnung XML'), 'facturx_xml' => __('Factur-X XML')]; ?>
+<?php if ($links = $block->links()): ?>
+<div class="block"><strong><?= $block->escapeHtml(__('Download documents')) ?></strong><ul>
+<?php foreach ($links as $link): ?>
+<li><a href="<?= $block->escapeUrl($link['url']) ?>"><?= $block->escapeHtml(isset($link['format']) ? __('%1 #%2 — %3', $labels[$link['type']], $link['number'], $formats[$link['format']]) : __('%1 #%2', $labels[$link['type']], $link['number'])) ?></a></li>
+<?php endforeach; ?></ul></div>
+<?php endif; ?>

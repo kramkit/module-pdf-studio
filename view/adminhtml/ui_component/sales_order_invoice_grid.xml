@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+  <listingToolbar name="listing_top">
+    <massaction name="listing_massaction">
+      <action name="kkpdf_invoice">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">invoice</param>
+          </url>
+          <type>kkpdf_invoice</type>
+          <label translate="true">Print Invoice (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_facturx">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">invoice</param><param name="format">facturx</param></url>
+          <type>kkpdf_facturx</type>
+          <label translate="true">Export Factur-X PDF ZIP</label>
+        </settings>
+      </action>
+      <action name="kkpdf_xrechnung">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">invoice</param><param name="format">xrechnung</param></url>
+          <type>kkpdf_xrechnung</type>
+          <label translate="true">Export XRechnung XML ZIP</label>
+        </settings>
+      </action>
+      <action name="kkpdf_facturx_xml">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">invoice</param><param name="format">facturx_xml</param></url>
+          <type>kkpdf_facturx_xml</type>
+          <label translate="true">Export Factur-X XML ZIP</label>
+        </settings>
+      </action>
+      <action name="kkpdf_queue_invoice">
+        <settings>
+          <url path="kkpdf/jobs/submit"><param name="origin">invoice</param></url>
+          <type>kkpdf_queue_invoice</type>
+          <label translate="true">Prepare Background Print Job</label>
+        </settings>
+      </action>
+    </massaction>
+  </listingToolbar>
+</listing>

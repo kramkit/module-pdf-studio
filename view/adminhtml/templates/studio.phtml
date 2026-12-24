@@ -1,0 +1,9 @@
+<?php
+/** @var \KramKit\PdfStudio\Block\Adminhtml\Studio $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$settings = json_decode($block->getStudioJson(), true);
+$init = json_encode(['KramKit_PdfStudio/js/studio' => $settings], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+?>
+<div class="kkpdf" aria-busy="true" data-mage-init="<?= $escaper->escapeHtmlAttr($init) ?>">
+    <p role="status"><?= $escaper->escapeHtml(__('Opening PDF Studio…')) ?></p>
+</div>

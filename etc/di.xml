@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Sales\Model\Order\Pdf\Invoice">
+        <plugin name="kramkit_pdf_invoice" type="KramKit\PdfStudio\Plugin\NativePdf"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Pdf\Shipment">
+        <plugin name="kramkit_pdf_shipment" type="KramKit\PdfStudio\Plugin\NativePdf"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Pdf\Creditmemo">
+        <plugin name="kramkit_pdf_creditmemo" type="KramKit\PdfStudio\Plugin\NativePdf"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Email\Sender\OrderSender">
+        <plugin name="kramkit_pdf_order_email" type="KramKit\PdfStudio\Plugin\EmailContext"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Email\Sender\InvoiceSender">
+        <plugin name="kramkit_pdf_invoice_email" type="KramKit\PdfStudio\Plugin\EmailContext"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Email\Sender\ShipmentSender">
+        <plugin name="kramkit_pdf_shipment_email" type="KramKit\PdfStudio\Plugin\EmailContext"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Email\Sender\CreditmemoSender">
+        <plugin name="kramkit_pdf_creditmemo_email" type="KramKit\PdfStudio\Plugin\EmailContext"/>
+    </type>
+    <type name="Magento\Sales\Model\Order\Email\SenderBuilder">
+        <plugin name="kramkit_pdf_sales_builder" type="KramKit\PdfStudio\Plugin\EmailAttachment"/>
+    </type>
+    <type name="Magento\Framework\Mail\Template\TransportBuilder">
+        <plugin name="kramkit_pdf_attachment" type="KramKit\PdfStudio\Plugin\EmailAttachment" sortOrder="1"/>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="kramkit_pdf_invoice" xsi:type="object">KramKit\PdfStudio\Console\Command\Invoice</item>
+                <item name="kramkit_pdf_archive_export" xsi:type="object">KramKit\PdfStudio\Console\Command\ArchiveExport</item>
+                <item name="kramkit_pdf_archive_purge" xsi:type="object">KramKit\PdfStudio\Console\Command\ArchivePurge</item>
+                <item name="kramkit_pdf_work" xsi:type="object">KramKit\PdfStudio\Console\Command\Work</item>
+                <item name="kramkit_pdf_check" xsi:type="object">KramKit\PdfStudio\Console\Command\Check</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\ArchiveExport">
+        <arguments><argument name="archive" xsi:type="object">KramKit\PdfStudio\Model\Archive\Originals\Proxy</argument></arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\ArchivePurge">
+        <arguments><argument name="archive" xsi:type="object">KramKit\PdfStudio\Model\Archive\Originals\Proxy</argument></arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\Check">
+        <arguments>
+            <argument name="documents" xsi:type="object">KramKit\PdfStudio\Model\Documents\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\Invoice">
+        <arguments>
+            <argument name="service" xsi:type="object">KramKit\PdfStudio\Model\Invoice\Service\Proxy</argument>
+            <argument name="invoices" xsi:type="object">Magento\Sales\Api\InvoiceRepositoryInterface\Proxy</argument>
+            <argument name="creditmemos" xsi:type="object">Magento\Sales\Api\CreditmemoRepositoryInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\Work">
+        <arguments>
+            <argument name="worker" xsi:type="object">KramKit\PdfStudio\Model\Queue\Worker\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Queue\Access">
+        <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Plugin\ExportLog">
+        <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Documents">
+        <plugin name="kramkit_pdf_document_history" type="KramKit\PdfStudio\Plugin\ExportLog"/>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Invoice\Service">
+        <plugin name="kramkit_pdf_electronic_history" type="KramKit\PdfStudio\Plugin\ExportLog"/>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Data\SalesData">
+        <arguments>
+            <argument name="messages" xsi:type="object">KramKit\PdfStudio\Model\Data\GiftNotes</argument>
+            <argument name="connections" xsi:type="object">KramKit\PdfStudio\Model\Data\Connections</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Data\Totals">
+        <arguments>
+            <argument name="taxManagement" xsi:type="object">Magento\Tax\Api\OrderTaxManagementInterface</argument>
+        </arguments>
+    </type>
+</config>

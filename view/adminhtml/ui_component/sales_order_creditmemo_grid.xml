@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+  <listingToolbar name="listing_top">
+    <massaction name="listing_massaction">
+      <action name="kkpdf_creditmemo">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">creditmemo</param>
+          </url>
+          <type>kkpdf_creditmemo</type>
+          <label translate="true">Print Credit Memo (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_credit_facturx">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">creditmemo</param><param name="format">facturx</param></url>
+          <type>kkpdf_credit_facturx</type>
+          <label translate="true">Export Credit Notes (Factur-X PDF ZIP)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_credit_facturx_xml">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">creditmemo</param><param name="format">facturx_xml</param></url>
+          <type>kkpdf_credit_facturx_xml</type>
+          <label translate="true">Export Credit Notes (Factur-X XML ZIP)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_credit_xrechnung">
+        <settings>
+          <url path="kkpdf/printout/mass"><param name="type">creditmemo</param><param name="format">xrechnung</param></url>
+          <type>kkpdf_credit_xrechnung</type>
+          <label translate="true">Export Credit Notes (XRechnung XML ZIP)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_queue_creditmemo">
+        <settings>
+          <url path="kkpdf/jobs/submit"><param name="origin">creditmemo</param></url>
+          <type>kkpdf_queue_creditmemo</type>
+          <label translate="true">Prepare Background Print Job</label>
+        </settings>
+      </action>
+    </massaction>
+  </listingToolbar>
+</listing>

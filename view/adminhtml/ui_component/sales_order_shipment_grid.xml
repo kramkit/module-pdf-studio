@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+  <listingToolbar name="listing_top">
+    <massaction name="listing_massaction">
+      <action name="kkpdf_shipment">
+        <settings>
+          <url path="kkpdf/printout/mass">
+            <param name="type">shipment</param>
+          </url>
+          <type>kkpdf_shipment</type>
+          <label translate="true">Print Shipment (PDF Studio)</label>
+        </settings>
+      </action>
+      <action name="kkpdf_queue_shipment">
+        <settings>
+          <url path="kkpdf/jobs/submit"><param name="origin">shipment</param></url>
+          <type>kkpdf_queue_shipment</type>
+          <label translate="true">Prepare Background Print Job</label>
+        </settings>
+      </action>
+    </massaction>
+  </listingToolbar>
+</listing>

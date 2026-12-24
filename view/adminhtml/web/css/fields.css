@@ -1,0 +1,24 @@
+.kkpdf-data-selected {
+    display: grid;
+    gap: 12px;
+    padding-left: 22px;
+    margin-top: 16px;
+}
+
+.kkpdf-data-field > small {
+    display: block;
+    margin: 3px 0 8px;
+}
+
+.kkpdf-data-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kkpdf-data-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 10px 0;
+}

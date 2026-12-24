@@ -1,0 +1,9 @@
+<?php
+/** @var \KramKit\PdfStudio\Block\Product\Sheet $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<?php if ($url = $block->downloadUrl()): ?>
+    <a class="action secondary" href="<?= $escaper->escapeUrl($url) ?>">
+        <?= $escaper->escapeHtml(__('Download product sheet (PDF)')) ?>
+    </a>
+<?php endif; ?>

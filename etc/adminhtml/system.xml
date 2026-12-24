@@ -1,0 +1,174 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="kramkit_pdf" translate="label" sortOrder="415" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>KramKit PDF Studio</label>
+            <tab>sales</tab>
+            <resource>KramKit_PdfStudio::settings</resource>
+            <group id="studio" translate="label" sortOrder="5" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>PDF Studio workspace</label>
+                <field id="profiles_first" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Open the Profiles workspace first</label>
+                    <comment>Start PDF Studio on the Profiles tab to reach profile transfer and revision history quickly.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+            </group>
+            <group id="delivery" translate="label comment" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Document delivery</label>
+                <comment>Design and preview under Sales / KramKit PDF Studio. Test documents before enabling customer delivery.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable document generation</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Enables admin printing. The channels below remain off until selected. A built-in layout is used if no published profile matches.</comment>
+                </field>
+                <field id="native" translate="label comment" type="multiselect" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Replace Magento print layouts</label>
+                    <source_model>KramKit\PdfStudio\Model\NativeTypes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>For mixed batches, Magento handles the entire batch if any document is ineligible.</comment>
+                </field>
+                <field id="account" translate="label" type="multiselect" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Customer account downloads</label>
+                    <source_model>KramKit\PdfStudio\Model\SalesTypes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+                <field id="email" translate="label" type="multiselect" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Attach PDF to the matching sales email</label>
+                    <source_model>KramKit\PdfStudio\Model\SalesTypes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+                <field id="terms" translate="label comment" type="multiselect" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Include terms with these emails</label>
+                    <source_model>KramKit\PdfStudio\Model\SalesTypes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>Publish a matching Terms profile with your own text before selecting this option.</comment>
+                </field>
+                <field id="product" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Offer a public product sheet</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>For public catalogs only. Uses the product layout without price columns. Verify the text and storefront access rules before enabling.</comment>
+                </field>
+            </group>
+            <group id="invoice" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Electronic invoices</label>
+                <comment>Test Factur-X and XRechnung in PDF Studio with sample data. Review the store identity, payment mapping and VAT treatment before enabling real exports.</comment>
+                <field id="admin" translate="label comment" type="multiselect" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enabled electronic invoice formats</label>
+                    <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>Requires document generation and the electronic invoice permission. Enable only formats you have verified.</comment>
+                </field>
+                <field id="account" translate="label comment" type="multiselect" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Customer invoice downloads</label>
+                    <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>Only enabled formats are available to the customer who owns the order.</comment>
+                </field>
+                <field id="email" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Invoice email attachment</label>
+                    <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
+                    <comment>Factur-X replaces the ordinary invoice PDF. XRechnung can accompany the ordinary PDF. Select only an enabled format.</comment>
+                </field>
+                <field id="name" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Seller legal name</label>
+                </field>
+                <field id="street" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Street and number</label>
+                </field>
+                <field id="city" translate="label" type="text" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>City</label>
+                </field>
+                <field id="postcode" translate="label" type="text" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Postal code</label>
+                </field>
+                <field id="country" translate="label" type="select" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Seller country</label>
+                    <source_model>Magento\Directory\Model\Config\Source\Country</source_model>
+                </field>
+                <field id="vat_id" translate="label comment" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Seller VAT ID</label>
+                    <comment>Include the two-letter prefix.</comment>
+                </field>
+                <field id="contact" translate="label" type="text" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Seller contact</label>
+                </field>
+                <field id="phone" translate="label" type="text" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Contact phone</label>
+                </field>
+                <field id="email_address" translate="label" type="text" sortOrder="120" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Electronic address and contact email</label>
+                    <validate>validate-email</validate>
+                </field>
+                <field id="iban" translate="label comment" type="text" sortOrder="130" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Seller IBAN</label>
+                    <comment>Required for credit transfers. Spaces are removed before the check digit test.</comment>
+                </field>
+                <field id="methods" translate="label comment" type="textarea" sortOrder="140" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Payment methods</label>
+                    <comment>Enter method=code per line or separate entries with commas. Use 10 for cash, 20 for cheque, 30 for transfer, 48 for card (requires the last four digits), 58 for SEPA transfer or 97 for clearing between partners. Unmapped methods block export.</comment>
+                </field>
+                <field id="due_days" translate="label comment" type="text" sortOrder="150" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Payment term in days</label>
+                    <validate>validate-digits validate-digits-range digits-range-0-3650</validate>
+                    <comment>For open invoices, counted from the invoice date in the store time zone. Use 0 to 3650.</comment>
+                </field>
+                <field id="reference_field" translate="label comment" type="select" sortOrder="160" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Buyer reference (BT-10)</label>
+                    <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
+                    <comment>Required for XRechnung. Use the reference supplied by the buyer. Order fields must already exist in your integration.</comment>
+                </field>
+                <field id="date_field" translate="label comment" type="text" sortOrder="170" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Supply date field (BT-72)</label>
+                    <comment>Optional Magento invoice field containing the actual delivery or service date as YYYY-MM-DD. When configured, a missing or invalid date blocks export.</comment>
+                </field>
+                <field id="zero_category" translate="label comment" type="select" sortOrder="180" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>VAT treatment of zero-rate lines</label>
+                    <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
+                    <comment>Applies to all zero-rate lines, including untaxed shipping with no recorded rate. Keep the review option for mixed treatments.</comment>
+                </field>
+                <field id="exemption_reason" translate="label comment" type="text" sortOrder="190" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>VAT exemption reason</label>
+                    <comment>Required for exempt and reverse-charge supplies. Reverse charge also requires the buyer VAT ID.</comment>
+                </field>
+                <field id="credits" translate="label comment" type="select" sortOrder="200" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable electronic credit notes</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Uses the enabled formats above. Requires a refunded credit memo linked to its original invoice.</comment>
+                </field>
+                <field id="credits_account" translate="label comment" type="select" sortOrder="210" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Allow credit note downloads in customer accounts</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Uses the formats selected for customer invoice downloads.</comment>
+                </field>
+                <field id="credits_email" translate="label comment" type="select" sortOrder="220" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Attach electronic credit notes to refund emails</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Uses the invoice email format. Verify the credit note with a test recipient first.</comment>
+                </field>
+            </group>
+            <group id="archive" translate="label comment" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Original invoice PDFs</label>
+                <comment>Applies to ordinary invoices issued through PDF Studio. The encrypted archive contains customer data. Use the archive CLI commands to export or purge individual originals.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Preserve the first issued invoice PDF</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Eligible reprints use the original bytes. PDFs can be up to 8 MiB. Originals are retained until purged or the corresponding invoice is deleted.</comment>
+                </field>
+            </group>
+            <group id="history" translate="label comment" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Background printing and export history</label>
+                <comment>Applies to all stores. Print jobs require document generation for every selected store and the Print jobs permission. Each run can include up to 250 records.</comment>
+                <field id="hours" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep print jobs for hours</label>
+                    <comment>Use 1 to 168 hours from submission. Only the requesting operator can retrieve an unexpired archive.</comment>
+                    <validate>validate-digits validate-digits-range digits-range-1-168</validate>
+                </field>
+                <field id="days" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep export history for days</label>
+                    <comment>Use 1 to 365 days. The log stores operational metadata without customer names, addresses or document contents.</comment>
+                    <validate>validate-digits validate-digits-range digits-range-1-365</validate>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

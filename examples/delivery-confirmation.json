@@ -1,0 +1,109 @@
+{
+    "name": "Dispatch · Delivery confirmation",
+    "type": "shipment",
+    "title": "Packing slip",
+    "theme": "parcel",
+    "store_id": 0,
+    "group_id": -1,
+    "country": "",
+    "payment_method": "",
+    "priority": 10,
+    "brand": "",
+    "address": "",
+    "accent": "#81401C",
+    "paper": "A4",
+    "orientation": "P",
+    "width": 210,
+    "height": 297,
+    "margin": 15,
+    "font": "dejavusans",
+    "size": 10,
+    "direction": "ltr",
+    "columns": [
+        "check",
+        "sku",
+        "name",
+        "qty"
+    ],
+    "attribute": "",
+    "sort": "original",
+    "barcode": "C128B",
+    "watermark": "",
+    "intro": "",
+    "footer": "{{store}}  ·  Order {{order_number}}",
+    "filename": "{{type}}-{{number}}",
+    "body": "",
+    "sections": [
+        {
+            "kind": "intro",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "details",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "callout",
+            "condition": "has_tracking",
+            "heading": "Track your parcel",
+            "text": "Use the carrier reference above to follow this shipment."
+        },
+        {
+            "kind": "items",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "totals",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "notes",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "body",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "text",
+            "condition": "multi_item",
+            "heading": "Contents check",
+            "text": "Check the quantities against this packing slip before signing."
+        },
+        {
+            "kind": "divider",
+            "condition": "always",
+            "heading": "",
+            "text": ""
+        },
+        {
+            "kind": "signature",
+            "condition": "has_delivery",
+            "heading": "Receipt of shipment {{number}}",
+            "text": "Recipient name, date and signature"
+        }
+    ],
+    "stationery": "frame",
+    "density": "regular",
+    "show_logo": true,
+    "show_billing": false,
+    "show_delivery": true,
+    "show_payment": false,
+    "show_shipping": true,
+    "show_options": true,
+    "show_notes": false,
+    "show_totals": false,
+    "show_pages": true
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="kramkit_pdf_profile" resource="default" engine="innodb" comment="PDF Studio Profiles">
+        <column xsi:type="int" name="profile_id" unsigned="true" nullable="false" identity="true" comment="Profile ID"/>
+        <column xsi:type="int" name="revision" unsigned="true" nullable="false" default="0" comment="Head Revision"/>
+        <column xsi:type="int" name="published" unsigned="true" nullable="false" default="0" comment="Active Revision"/>
+        <column xsi:type="varchar" name="live_type" length="20" nullable="true" comment="Active Document Type"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="profile_id"/></constraint>
+        <index referenceId="KRAMKIT_PDF_PROFILE_LIVE_TYPE" indexType="btree"><column name="live_type"/></index>
+    </table>
+    <table name="kramkit_pdf_revision" resource="default" engine="innodb" comment="PDF Studio Revisions">
+        <column xsi:type="int" name="profile_id" unsigned="true" nullable="false" comment="Profile ID"/>
+        <column xsi:type="int" name="revision" unsigned="true" nullable="false" comment="Revision"/>
+        <column xsi:type="mediumtext" name="payload" nullable="false" comment="Validated Profile"/>
+        <column xsi:type="varchar" name="author" length="128" nullable="false" comment="Admin User"/>
+        <column xsi:type="varchar" name="operation" length="16" nullable="false" comment="Editorial Action"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="profile_id"/><column name="revision"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_REVISION_PROFILE_ID_KRAMKIT_PDF_PROFILE_PROFILE_ID" table="kramkit_pdf_revision" column="profile_id" referenceTable="kramkit_pdf_profile" referenceColumn="profile_id" onDelete="CASCADE"/>
+    </table>
+    <table name="kramkit_pdf_job" resource="default" engine="innodb" comment="PDF Studio Print Jobs">
+        <column xsi:type="int" name="job_id" unsigned="true" identity="true" nullable="false" comment="Job Id"/>
+        <column xsi:type="int" name="owner_id" unsigned="true" nullable="false" comment="Owner Id"/>
+        <column xsi:type="varchar" name="kind" length="24" nullable="false" comment="Kind"/>
+        <column xsi:type="varchar" name="format" length="20" nullable="false" comment="Format"/>
+        <column xsi:type="varchar" name="status" length="16" nullable="false" comment="Status"/>
+        <column xsi:type="smallint" name="total" unsigned="true" nullable="false" comment="Total"/>
+        <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Bytes"/>
+        <column xsi:type="smallint" name="progress" unsigned="true" nullable="false" comment="Progress"/>
+        <column xsi:type="text" name="selection" nullable="false" comment="Selection"/>
+        <column xsi:type="smallint" name="attempt" unsigned="true" nullable="false" comment="Attempt"/>
+        <column xsi:type="varchar" name="lease" length="32" nullable="false" comment="Lease"/>
+        <column xsi:type="varchar" name="reason" length="32" nullable="false" comment="Reason"/>
+        <column xsi:type="timestamp" name="created_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Created At"/>
+        <column xsi:type="timestamp" name="updated_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Updated At"/>
+        <column xsi:type="datetime" name="expires_at" nullable="false" comment="Expires At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="job_id"/></constraint>
+        <index referenceId="KRAMKIT_PDF_JOB_OWNER_ID_JOB_ID" indexType="btree"><column name="owner_id"/><column name="job_id"/></index>
+        <index referenceId="KRAMKIT_PDF_JOB_STATUS_UPDATED_AT" indexType="btree"><column name="status"/><column name="updated_at"/></index>
+        <index referenceId="KRAMKIT_PDF_JOB_EXPIRES_AT" indexType="btree"><column name="expires_at"/></index>
+    </table>
+    <table name="kramkit_pdf_chunk" resource="default" engine="innodb" comment="PDF Studio Encrypted Output">
+        <column xsi:type="int" name="job_id" unsigned="true" nullable="false" comment="Job Id"/>
+        <column xsi:type="smallint" name="piece" unsigned="true" nullable="false" comment="Piece"/>
+        <column xsi:type="mediumtext" name="content" nullable="false" comment="Content"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="job_id"/><column name="piece"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_CHUNK_JOB_ID_KRAMKIT_PDF_JOB_JOB_ID" table="kramkit_pdf_chunk" column="job_id" referenceTable="kramkit_pdf_job" referenceColumn="job_id" onDelete="CASCADE"/>
+    </table>
+    <table name="kramkit_pdf_original" resource="sales" engine="innodb" comment="PDF Studio Original Invoice PDFs">
+        <column xsi:type="int" name="invoice_id" unsigned="true" nullable="false" comment="Invoice ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store ID"/>
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order ID"/>
+        <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Original PDF Length"/>
+        <column xsi:type="mediumtext" name="content" nullable="true" comment="Encrypted Original PDF"/>
+        <column xsi:type="datetime" name="issued_at" nullable="false" comment="First Issued At UTC"/>
+        <column xsi:type="datetime" name="purged_at" nullable="true" comment="Purged At UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="invoice_id"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_ORIGINAL_INVOICE_ID_SALES_INVOICE_ENTITY_ID" table="kramkit_pdf_original" column="invoice_id" referenceTable="sales_invoice" referenceColumn="entity_id" onDelete="CASCADE"/>
+    </table>
+    <table name="kramkit_pdf_event" resource="default" engine="innodb" comment="PDF Studio Export History">
+        <column xsi:type="int" name="event_id" unsigned="true" identity="true" nullable="false" comment="Event Id"/>
+        <column xsi:type="int" name="owner_id" unsigned="true" nullable="false" comment="Owner Id"/>
+        <column xsi:type="varchar" name="kind" length="24" nullable="false" comment="Kind"/>
+        <column xsi:type="varchar" name="format" length="20" nullable="false" comment="Format"/>
+        <column xsi:type="varchar" name="status" length="16" nullable="false" comment="Status"/>
+        <column xsi:type="smallint" name="total" unsigned="true" nullable="false" comment="Total"/>
+        <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Bytes"/>
+        <column xsi:type="int" name="job_id" unsigned="true" nullable="false" comment="Job Id"/>
+        <column xsi:type="varchar" name="channel" length="20" nullable="false" comment="Channel"/>
+        <column xsi:type="timestamp" name="created_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Created At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="event_id"/></constraint>
+        <index referenceId="KRAMKIT_PDF_EVENT_OWNER_ID_EVENT_ID" indexType="btree"><column name="owner_id"/><column name="event_id"/></index>
+        <index referenceId="KRAMKIT_PDF_EVENT_CREATED_AT" indexType="btree"><column name="created_at"/></index>
+        <index referenceId="KRAMKIT_PDF_EVENT_JOB_ID" indexType="btree"><column name="job_id"/></index>
+    </table>
+</schema>

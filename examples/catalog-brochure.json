@@ -1,0 +1,19 @@
+{
+    "name": "Collection with product pages",
+    "type": "catalog",
+    "title": "Everyday objects",
+    "brand": "Studio North",
+    "intro": "A selection of everyday essentials for the desk, the studio and the journey between them.",
+    "column_style": {"sku": {"label": "Item code"}},
+    "accent": "#285B5A",
+    "paper": "A5",
+    "margin": 13,
+    "footer": "{{store}}  /  {{date}}",
+    "footer_style": "accent",
+    "columns": ["name", "sku", "price", "barcode"],
+    "sku_barcode": "C128B",
+    "brochure_mode": true,
+    "brochure_cover": true,
+    "brochure_description": "short",
+    "brochure_image": true
+}
