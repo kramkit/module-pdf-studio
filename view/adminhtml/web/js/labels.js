@@ -9,7 +9,7 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         ['label_rows', 'Rows', 1, 20], ['label_columns', 'Columns', 1, 10],
         ['label_start', 'Starting slot', 1, 200], ['label_copies', 'Copies per item', 1, 50]
     ];
-    var sizes = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6] };
+    var sizes = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6], receipt58: [58, 200], receipt80: [80, 200] };
 
     function dimensions(p) {
         var size = p.paper === 'custom' ? [Math.min(+p.width, +p.height), Math.max(+p.width, +p.height)] : sizes[p.paper];

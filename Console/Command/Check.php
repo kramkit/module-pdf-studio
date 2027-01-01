@@ -37,7 +37,7 @@ class Check extends Command
             ->addOption('store', null, InputOption::VALUE_REQUIRED, 'Store view code')
             ->addOption('type', null, InputOption::VALUE_REQUIRED, 'Limit to one document type')
             ->addOption('readiness', null, InputOption::VALUE_NONE, 'Also inspect PDF storage, encryption and worker activity')
-            ->addOption('require-cron', null, InputOption::VALUE_NONE, 'Include readiness and fail without a successful print cron in 15 minutes')
+            ->addOption('require-cron', null, InputOption::VALUE_NONE, 'Require both print cron jobs to have succeeded in the last 15 minutes')
             ->addOption('published', null, InputOption::VALUE_NONE, 'Also check published profiles for the selected store');
     }
 

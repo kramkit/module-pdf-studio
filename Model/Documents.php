@@ -5,14 +5,15 @@ namespace KramKit\PdfStudio\Model;
 
 use KramKit\PdfStudio\Model\Archive\Originals;
 use KramKit\PdfStudio\Model\Data\CatalogData;
-use KramKit\PdfStudio\Model\Data\Fields;
+use KramKit\PdfStudio\Model\Data\CatalogPricing;
 use KramKit\PdfStudio\Model\Data\ItemSort;
 use KramKit\PdfStudio\Model\Data\Media;
 use KramKit\PdfStudio\Model\Data\SalesData;
 use KramKit\PdfStudio\Model\Data\PickRun;
 use KramKit\PdfStudio\Model\Layout\ColumnStyle;
+use KramKit\PdfStudio\Model\Layout\HealthCheck;
 use KramKit\PdfStudio\Model\Layout\Renderer;
-use KramKit\PdfStudio\Model\Layout\Sample;
+use KramKit\PdfStudio\Model\Layout\Scenarios;
 use KramKit\PdfStudio\Model\Layout\Tokens;
 use KramKit\PdfStudio\Model\Profile\Repository;
 use KramKit\PdfStudio\Model\Profile\Schema;
@@ -32,13 +33,14 @@ class Documents
         private PickRun $pickRun,
         private CatalogData $catalog,
         private Renderer $renderer,
-        private Sample $sample,
+        private Scenarios $scenarios,
         private Tokens $tokens,
         private Media $media,
         private StoreManagerInterface $stores,
         private ScopeConfigInterface $config,
         private EmulationFactory $emulation,
-        private Originals $archive
+        private Originals $archive,
+        private HealthCheck $health
     ) {
     }
 
@@ -126,9 +128,35 @@ class Documents
         return $this->preview(Schema::publicProduct($profile), $product);
     }
 
+    /** Render one private operator export volume against a fixed catalog profile. */
+    public function catalogVolume(array $products, array $profile, ?CatalogPricing $pricing): string
+    {
+        if (!$products || count($products) > 50 || ($profile['type'] ?? '') !== 'catalog') {
+            throw new LocalizedException(__('Select between 1 and 50 products for the catalog volume.'));
+        }
+        $products = array_values($products);
+        if (!$this->settings->enabled((int)$products[0]->getStoreId())) {
+            throw new LocalizedException(__('Enable PDF Studio for this store view first.'));
+        }
+        $profile = $pricing === null ? Schema::publicProduct($profile) : $profile;
+        return $this->renderer->render($this->sheets('catalog', $products, $profile, pricing: $pricing));
+    }
+
     public function preview(array $profile, ?object $entity): string
     {
         return $this->renderer->render($this->sheets($profile['type'], [$entity], $profile));
+    }
+
+    public function previewScenario(array $profile, string $scenario): string
+    {
+        return $this->renderer->render($this->sheets($profile['type'], [null], $profile, scenario: $scenario));
+    }
+
+    public function health(array $profile, string $scenario): array
+    {
+        $sheets = $this->sheets($profile['type'], [null], $profile, scenario: $scenario);
+        [$profile, $data] = $sheets->current();
+        return $this->health->inspect($profile, $data);
     }
 
     public function filename(string $type, object $entity): string
@@ -166,8 +194,14 @@ class Documents
         ];
     }
 
-    private function sheets(string $type, array $entities, ?array $preview = null, bool $aggregate = false): \Generator
-    {
+    private function sheets(
+        string $type,
+        array $entities,
+        ?array $preview = null,
+        bool $aggregate = false,
+        string $scenario = 'standard',
+        ?CatalogPricing $pricing = null
+    ): \Generator {
         $isCatalog = in_array($type, Schema::CATALOG, true);
         $pages = $type === 'catalog' ? [$entities] : array_chunk($entities, 1);
         foreach ($pages as $set) {
@@ -195,8 +229,8 @@ class Documents
                     $profile['show_options'] = true;
                 }
                 $data = match (true) {
-                    !$entity => Fields::sample($this->sample->data($type, $profile), $profile),
-                    $isCatalog => $this->catalog->build($type, $set, $profile, $storeId),
+                    !$entity => $this->scenarios->data($profile, $scenario),
+                    $isCatalog => $this->catalog->build($type, $set, $profile, $storeId, $pricing),
                     default => $this->sales->build($type, $entity, $profile)
                 };
                 $data['store'] = $this->stores->getStore($storeId)->getName();

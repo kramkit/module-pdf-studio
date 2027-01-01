@@ -8,7 +8,12 @@ use KramKit\PdfStudio\Model\Archive\Unavailable;
 use KramKit\PdfStudio\Model\Documents;
 use KramKit\PdfStudio\Model\Profile\Repository;
 use KramKit\PdfStudio\Model\Profile\Schema;
+use KramKit\PdfStudio\Model\Queue\Access;
+use KramKit\PdfStudio\Model\Queue\DocumentCenter;
+use KramKit\PdfStudio\Model\Queue\Journal;
 use KramKit\PdfStudio\Model\Settings;
+use Magento\Authorization\Model\UserContextInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 use KramKit\PdfStudio\Plugin\NativePdf;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\Bootstrap;
@@ -135,6 +140,83 @@ try {
     $check($unavailable(fn() => $archive->issue($first, static fn() => throw new RuntimeException('fixture')))
         && !$archiveRow($firstId), 'failed rendering leaves the first issuance available for retry');
     $original = $documents->render('invoice', [$first]);
+    $event = $om->get(Journal::class)->events(null, ['kind' => 'invoice'], 0, 1)[0];
+    $check((int)$event['record_id'] === $firstId && (int)$event['store_id'] === $storeId
+        && (int)$event['profile_id'] === $profileId && (int)$event['profile_revision'] === 1,
+        'document history records the resolved edition and exact source record');
+    $access = new class extends Access {
+        public bool $allow = false;
+        public bool $audit = false;
+        public function __construct()
+        {
+        }
+        public function permits(string $type, string $format): bool
+        {
+            return $this->allow;
+        }
+        public function audit(): bool
+        {
+            return $this->audit;
+        }
+    };
+    $center = new DocumentCenter($resource, $access, $settings);
+    $check($center->decorate([$event]) === [$event], 'document references require current source permission');
+    $access->allow = true;
+    $row = $center->decorate([$event])[0];
+    $check($row['reference'] === $first->getIncrementId() && $row['printable'] && !$row['original'],
+        'operator can reprint while original access still requires audit');
+    $access->audit = true;
+    $check($center->decorate([$event])[0]['original']
+        && !isset($center->decorate([array_replace($event, ['store_id' => $storeId + 1])])[0]['reference']),
+        'auditor sees the preserved invoice in its own store only');
+    $identity = new class implements UserContextInterface {
+        public int $id = 41;
+        public int $kind = self::USER_TYPE_CUSTOMER;
+        public function getUserId(): int
+        {
+            return $this->id;
+        }
+        public function getUserType(): int
+        {
+            return $this->kind;
+        }
+    };
+    $stores = $om->get(StoreManagerInterface::class);
+    $before = $stores->getStore();
+    $stores->setCurrentStore($storeId);
+    $account = $om->create(\KramKit\PdfStudio\Api\CustomerDocumentInterface::class,
+        ['user' => $identity, 'settings' => $settings, 'documents' => $documents]);
+    $denied = static function (string $type = 'invoice', string $format = 'pdf') use ($account, $firstId): bool {
+        try {
+            $account->download($type, $firstId, $format);
+            return false;
+        } catch (NoSuchEntityException) {
+            return true;
+        }
+    };
+    $order = $om->get(\Magento\Sales\Api\OrderRepositoryInterface::class)->get($orderId);
+    $order->setCustomerId($identity->id);
+    try {
+        $check($denied(), 'disabled account channel denies API downloads');
+        $config->setValue('kramkit_pdf/delivery/account', 'invoice', 'store', $storeId);
+        $check(base64_decode($account->download('invoice', $firstId), true) === $original,
+            'authenticated account service returns exact issued bytes');
+        $identity->kind = UserContextInterface::USER_TYPE_GUEST;
+        $check($denied(), 'guest account service access denied');
+        $identity->kind = UserContextInterface::USER_TYPE_CUSTOMER;
+        $identity->id++;
+        $check($denied(), 'another account cannot request a document by ID');
+        $identity->id--;
+        $check($denied('packing') && $denied('invoice', 'unknown') && $denied('invoice', 'facturx'),
+            'internal documents, unknown formats and disabled electronic formats are unavailable');
+        $order->setStoreId($storeId + 1);
+        $check($denied(), 'different order store denied');
+        $order->setStoreId($storeId)->setStatus('internal_only');
+        $check($denied(), 'hidden order status denied');
+    } finally {
+        $order->setStoreId($storeId)->setStatus('processing')->setCustomerId(null);
+        $stores->setCurrentStore($before);
+    }
     $record = $archiveRow($firstId);
     $check($record && (int)$record['bytes'] === strlen($original) && (int)$record['store_id'] === $storeId
         && !str_contains($record['content'], '%PDF-') && !str_contains($record['content'], $number),

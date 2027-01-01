@@ -64,3 +64,10 @@ $result = $om->create(Stock::class, ['context' => $context, 'settings' => new Se
 $check($result instanceof Raw, 'catalog product grid selects the website product and returns a PDF');
 $bytes = (new ReflectionProperty(Raw::class, 'contents'))->getValue($result);
 $check(str_starts_with($bytes, '%PDF-') && count(Zend_Pdf::parse($bytes)->pages) === 1, 'download opens as a single PDF page');
+
+$request->setParam('format', 'zpl');
+$result = $om->create(Stock::class, ['context' => $context, 'settings' => new Settings($config)])->execute();
+$check($result instanceof Raw, 'catalog product grid returns an offline Zebra label');
+$label = (new ReflectionProperty(Raw::class, 'contents'))->getValue($result);
+$check(str_starts_with($label, "^XA\n^CI28\n^PW400\n^LL240\n") && str_ends_with($label, "^XZ\n")
+    && substr_count($label, '^BQN') === 1, '203 dpi stock label has the expected dimensions and one QR field');

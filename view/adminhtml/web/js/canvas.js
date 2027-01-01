@@ -5,7 +5,7 @@ define(['jquery', 'mage/translate'], function ($, $t) {
     var pages = { all: 'Every page', first: 'First page', continuation: 'Page 2 and later', last: 'Last page' };
     var sizes = { text: [52, 14], line: [48, 2], box: [42, 18], fill: [42, 16], barcode: [44, 13], qr: [23, 23] };
     var minimum = { text: [6, 4], line: [2, 1], box: [2, 2], fill: [2, 2], barcode: [25, 8], qr: [14, 14] };
-    var formats = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6] };
+    var formats = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6], receipt58: [58, 200], receipt80: [80, 200] };
     var lines = { horizontal: 'Horizontal', vertical: 'Vertical', down: 'Top left to bottom right', up: 'Bottom left to top right' };
     var defaults = {
         name: '', kind: 'text', x: 15, y: 15, width: 50, height: 14, pages: 'all', visible: true,
@@ -13,6 +13,10 @@ define(['jquery', 'mage/translate'], function ($, $t) {
     };
     var tokenPattern = /\{\{(number|order_number|date|store|currency|type|page|pages)\}\}/g;
     var limit = 24;
+    var fields = Object.keys(defaults);
+    var clipboards = new WeakMap();
+    var snapshots = new WeakMap();
+    var sessions = new WeakMap();
 
     function paper(profile) {
         var format = profile.paper === 'custom' ? [Number(profile.width) || 210, Number(profile.height) || 297]
@@ -75,13 +79,16 @@ define(['jquery', 'mage/translate'], function ($, $t) {
     }
 
     function normalize(layer, size) {
-        var result = Object.assign({}, defaults, layer);
-        Object.keys(defaults).forEach(function (field) {
+        var result = Object.assign({}, defaults);
+        fields.forEach(function (field) {
+            var value = layer[field];
             if (typeof defaults[field] === 'number') {
-                var value = Number(result[field]);
-                result[field] = Number.isFinite(value) ? value : defaults[field];
-            } else if (typeof result[field] !== typeof defaults[field]) {
-                result[field] = defaults[field];
+                value = Number(value);
+                if (Number.isFinite(value)) {
+                    result[field] = value;
+                }
+            } else if (typeof value === typeof defaults[field]) {
+                result[field] = value;
             }
         });
         if (!Object.prototype.hasOwnProperty.call(kinds, result.kind)) {
@@ -121,29 +128,127 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         return fit(layer, size, mode);
     }
 
+    function layerBounds(layers) {
+        return ['x', 'y'].map(function (axis, index) {
+            var extent = index === 0 ? 'width' : 'height';
+            return [
+                Math.min.apply(null, layers.map(function (layer) { return layer[axis]; })),
+                Math.max.apply(null, layers.map(function (layer) { return layer[axis] + layer[extent]; })),
+            ];
+        });
+    }
+
+    function translateLayers(layers, delta, grid, size) {
+        var shift = layerBounds(layers).map(function (range, axis) {
+            var desired = grid ? Math.round(range[0] + delta[axis]) - range[0] : delta[axis];
+            return clip(desired, -range[0], size[axis] - range[1]);
+        });
+        return layers.map(function (layer) {
+            return Object.assign({}, layer, { x: step(layer.x + shift[0]), y: step(layer.y + shift[1]) });
+        });
+    }
+
+    function anchors(range) {
+        return [range[0], (range[0] + range[1]) / 2, range[1]];
+    }
+
+    function closestAlignment(points, targets, tolerance) {
+        var match = { delta: 0, target: null };
+        var distance = tolerance;
+        points.forEach(function (point) {
+            targets.forEach(function (target) {
+                var delta = target - point;
+                if (Math.abs(delta) <= tolerance && (match.target === null || Math.abs(delta) < distance)) {
+                    distance = Math.abs(delta);
+                    match = { delta: delta, target: target };
+                }
+            });
+        });
+        return match;
+    }
+
+    function dragGeometry(layers, mode, delta, grid, size, alignment) {
+        function apply(source, shift, snap) {
+            return mode === 'resize' ? [changedGeometry(source[0], mode, shift, snap, size)]
+                : translateLayers(source, shift, snap, size);
+        }
+        function points(range) {
+            return mode === 'resize' ? [range[1]] : anchors(range);
+        }
+        var result = apply(layers, delta, grid);
+        var guides = [null, null];
+        if (alignment) {
+            var matches = layerBounds(result).map(function (range, axis) {
+                return closestAlignment(points(range), alignment.targets[axis], alignment.tolerance[axis]);
+            });
+            result = apply(result, matches.map(function (match) { return match.delta; }), false);
+            guides = layerBounds(result).map(function (range, axis) {
+                var target = matches[axis].target;
+                return target !== null && points(range).some(function (point) { return Math.abs(point - target) < 0.06; })
+                    ? target : null;
+            });
+        }
+        return { layers: result, guides: guides };
+    }
+
+    function pasteLayers(source, size) {
+        var bounds = layerBounds(source);
+        var origin = bounds.map(function (range, axis) {
+            return clip(range[0] + 4, 0, Math.max(0, size[axis] - (range[1] - range[0])));
+        });
+        return source.map(function (layer) {
+            return normalize(Object.assign({}, layer, {
+                x: origin[0] + (layer.x - bounds[0][0]), y: origin[1] + (layer.y - bounds[1][0]),
+            }), size);
+        });
+    }
+
+    function sameLayers(left, right) {
+        return left.length === right.length && left.every(function (layer, index) {
+            return fields.every(function (field) { return layer[field] === right[index][field]; });
+        });
+    }
+
+    function pixelWidth(width, zoom) {
+        return (width / 25.4) * 96 * (zoom / 100);
+    }
+
     function el(tag, name, value) {
         return $('<' + tag + '>').addClass(name || '').text(value == null ? '' : value);
     }
 
     function mount(options) {
         var host = options.host;
+        var clipboard = options.canvasClipboard || host[0];
         var profile = options.profile;
         var sample = options.sample || {};
         var size = paper(profile);
         var band = dispatchBand(profile);
         var layers = (profile.layers || []).map(function (layer) { return normalize(layer, size); });
-        var selected = layers.length ? layers.length - 1 : -1;
-        var view = selected >= 0 && layers[selected].pages !== 'all' ? layers[selected].pages : 'first';
-        var drag, editSequence = 0;
+        var session = options.canvasSession;
+        var previous = sessions.get(session);
+        var snapshot = snapshots.get(profile);
+        if (!snapshot && previous && sameLayers(profile.layers || [], previous.profile.layers || [])) {
+            snapshot = previous.snapshot;
+        }
+        var layerState = snapshot ? snapshot.layerState.slice() : layers.map(function () { return {}; });
+        var selected = snapshot ? snapshot.selected : layers.length - 1;
+        var selection = snapshot ? snapshot.selection.slice() : selected < 0 ? [] : [selected];
+        var view = previous ? previous.view : selected >= 0 && layers[selected].pages !== 'all' ? layers[selected].pages : 'first';
+        var zoom = previous ? previous.zoom : 'fit';
+        var nextGroup = previous ? previous.nextGroup : snapshot ? snapshot.nextGroup : 1;
+        var toggles = previous ? previous.toggles : { grid: true, alignment: true, guides: true };
+        var drag, inlineEdit, editSequence = 0;
         var root = el('div', 'kkpdf-canvas').appendTo(host);
         var toolbar = el('div', 'kkpdf-canvas-toolbar').appendTo(root);
         var layout = el('div', 'kkpdf-canvas-layout').appendTo(root);
         var board = el('div', 'kkpdf-canvas-board').appendTo(layout);
         var sidebar = el('aside', 'kkpdf-canvas-sidebar').appendTo(layout);
+        var repair = el('div', 'kkpdf-canvas-repair').attr('role', 'status').appendTo(sidebar);
         var stack = el('section', 'kkpdf-canvas-card').appendTo(sidebar);
         var inspector = el('section', 'kkpdf-canvas-card').appendTo(sidebar);
         var summary = el('p', 'kkpdf-canvas-hint').attr({ role: 'status', 'aria-live': 'polite' }).appendTo(root);
-        var sheet, list, buttons;
+        var sheet, list, buttons, stage, guideLines;
 
         function button(host, label, action, css) {
             return el('button', css, $t(label)).attr('type', 'button').appendTo(host).on('click', action);
@@ -153,20 +258,41 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             return layers[selected];
         }
 
-        function commit(layersNext, group) {
-            layers = layersNext;
+        function remember() {
+            var state = { layerState: layerState.slice(), selected: selected, selection: selection.slice(), nextGroup: nextGroup };
+            snapshots.set(profile, state);
+            if (session) {
+                sessions.set(session, { profile: profile, snapshot: state, zoom: zoom, view: view, nextGroup: nextGroup, toggles: toggles });
+            }
+        }
+
+        function commit(layersNext, group, state) {
+            if (sameLayers(layersNext, layers)) {
+                return false;
+            }
             options.change(function (next) {
                 next.layers = layersNext.map(function (layer) { return Object.assign({}, layer); });
             }, false, group || '');
             if (options.getProfile) {
-                profile = options.getProfile();
+                var latest = options.getProfile();
+                if (latest === profile) {
+                    return false;
+                }
+                profile = latest;
             }
+            layers = layersNext;
+            layerState = state || layerState;
+            return true;
         }
 
         function replace(layer, group) {
             var next = layers.slice();
             next[selected] = layer;
-            commit(next, group);
+            if (commit(next, group)) {
+                remember();
+                return true;
+            }
+            return false;
         }
 
         function label(layer) {
@@ -183,14 +309,26 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             if (variable) {
                 layer.text = '{{number}}';
             }
-            commit(layers.concat(layer));
-            selected = layers.length - 1;
-            render();
-            focusLayer();
+            if (commit(layers.concat(layer), '', layerState.concat({}))) {
+                select(layers.length - 1, true);
+            }
         }
 
-        function select(index, restoreFocus) {
-            selected = index;
+        function choose(index, extend) {
+            var group = layerState[index] && layerState[index].group;
+            var members = group ? layers.map(function (_, entry) { return entry; }).filter(function (entry) {
+                return layerState[entry].group === group;
+            }) : [index];
+            var included = selection.indexOf(index) !== -1;
+            selection = extend ? selection.filter(function (entry) { return members.indexOf(entry) === -1; }) : [];
+            if (!extend || !included) {
+                selection = selection.concat(members).sort(function (left, right) { return left - right; });
+            }
+            selected = selection.indexOf(index) !== -1 ? index : selection.length ? selection[selection.length - 1] : -1;
+        }
+
+        function select(index, restoreFocus, extend) {
+            choose(index, extend);
             var layer = current();
             if (layer && !shown(layer, view) && layer.pages !== 'all') {
                 view = layer.pages;
@@ -204,50 +342,114 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         }
 
         function focusLayer() {
-            sheet.find('[data-canvas-layer="' + selected + '"]').trigger('focus');
+            var target = layerNode(selected);
+            (target.length ? target : sheet).trigger('focus');
+        }
+
+        function layerNode(index) {
+            return sheet.find('[data-canvas-layer="' + index + '"]');
+        }
+
+        function canEdit(indices) {
+            return indices.length > 0 && indices.every(function (index) { return !layerState[index].locked; });
         }
 
         function bring(direction, event) {
             var to = selected + direction;
-            if (selected < 0 || to < 0 || to >= layers.length) {
+            if (selection.length !== 1 || !canEdit(selection) || to < 0 || to >= layers.length) {
                 return;
             }
             var next = layers.slice();
+            var state = layerState.slice();
             next.splice(to, 0, next.splice(selected, 1)[0]);
-            selected = to;
-            commit(next);
-            render();
+            state.splice(to, 0, state.splice(selected, 1)[0]);
+            if (commit(next, '', state)) {
+                choose(to);
+                render();
+            }
             if (event) {
-                buttons[direction === 1 ? 'front' : 'back'].trigger('focus');
+                var control = buttons[direction === 1 ? 'front' : 'back'];
+                if (control.prop('disabled')) {
+                    list.find('[data-focus="canvas-stack-' + selected + '"]').trigger('focus');
+                }
             }
         }
 
         function erase() {
-            if (!current()) {
+            if (!canEdit(selection)) {
                 return;
             }
-            var next = layers.slice();
-            next.splice(selected, 1);
-            selected = Math.min(selected, next.length - 1);
-            commit(next);
-            render();
-            if (current()) {
+            function retained(_, index) {
+                return selection.indexOf(index) === -1;
+            }
+            if (commit(layers.filter(retained), '', layerState.filter(retained))) {
+                selection = [];
+                selected = -1;
+                render();
                 focusLayer();
-            } else {
-                toolbar.find('button').first().trigger('focus');
             }
         }
 
-        function duplicate() {
-            if (!current() || layers.length >= limit) {
+        function copySelection() {
+            if (!selection.length) {
+                return null;
+            }
+            return selection.map(function (index) {
+                return { layer: Object.assign({}, layers[index]), group: layerState[index].group || null };
+            });
+        }
+
+        function copy() {
+            var content = copySelection();
+            if (content) {
+                clipboards.set(clipboard, content);
+                renderActions();
+                options.message($t('Copied %1 canvas layer(s).').replace('%1', content.length));
+            }
+        }
+
+        function insert(content, at) {
+            if (!content || !content.length) {
                 return;
             }
-            var copy = Object.assign({}, current(), { x: current().x + 4, y: current().y + 4 });
-            var next = layers.slice();
-            next.splice(++selected, 0, fit(copy, size));
-            commit(next);
+            if (layers.length + content.length > limit) {
+                options.message($t('Use up to 24 canvas layers.'), true);
+                return;
+            }
+            var copies = pasteLayers(content.map(function (item) { return item.layer; }), size);
+            var groups = new Map();
+            var state = content.map(function (item) {
+                if (item.group && !groups.has(item.group)) {
+                    groups.set(item.group, { number: nextGroup++ });
+                }
+                return { group: groups.get(item.group) };
+            });
+            var next = layers.slice(0, at).concat(copies, layers.slice(at));
+            if (commit(next, '', layerState.slice(0, at).concat(state, layerState.slice(at)))) {
+                selection = copies.map(function (_, index) { return at + index; });
+                selected = selection[selection.length - 1];
+                if (!shown(current(), view) && current().pages !== 'all') {
+                    view = current().pages;
+                }
+                render();
+                focusLayer();
+            }
+        }
+
+        function groupSelection() {
+            var group = { number: nextGroup++ };
+            selection.forEach(function (index) { layerState[index].group = group; });
             render();
-            focusLayer();
+        }
+
+        function ungroupSelection() {
+            selection.forEach(function (index) { delete layerState[index].group; });
+            render();
+        }
+
+        function setLocked(value) {
+            selection.forEach(function (index) { layerState[index].locked = value; });
+            render();
         }
 
         function position(node, layer) {
@@ -271,48 +473,188 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         }
 
         function hints(layer) {
-            summary.text(layer
+            summary.text(selection.length > 1 ? $t('%1 layers selected').replace('%1', selection.length) : layer
                 ? $t('%1 · X %2 mm · Y %3 mm · %4 × %5 mm').replace('%1', label(layer)).replace('%2', layer.x)
                     .replace('%3', layer.y).replace('%4', layer.width).replace('%5', layer.height) : '');
         }
 
+        function finishInline(apply, restoreFocus) {
+            if (!inlineEdit) {
+                return;
+            }
+            var edit = inlineEdit;
+            inlineEdit = null;
+            var node = layerNode(edit.index);
+            if (apply && selected === edit.index && !layerState[edit.index].locked) {
+                var value = edit.input.val();
+                if (replace(Object.assign({}, current(), { text: value }))) {
+                    node.find('.kkpdf-canvas-preview-text').text(expand(value, sample, view));
+                    inspector.find('#kkpdf-canvas-field-text').val(value).triggerHandler('canvas:check-text');
+                }
+            }
+            edit.input.remove();
+            node.removeClass('is-editing');
+            if (restoreFocus) {
+                focusLayer();
+            }
+        }
+
+        function startInline(index) {
+            if (drag || inlineEdit || layers[index].kind !== 'text' || layerState[index].locked) {
+                return;
+            }
+            if (selection.indexOf(index) === -1) {
+                select(index, true);
+            } else if (selected !== index) {
+                selected = index;
+                refreshSelection();
+            }
+            var layer = current();
+            var input = $('<textarea>', { maxlength: 400, rows: 2, spellcheck: false })
+                .addClass('kkpdf-canvas-inline-text').prop('defaultValue', layer.text)
+                .attr({
+                    dir: profile.direction === 'rtl' ? 'rtl' : 'ltr',
+                    'aria-label': $t('Text and placeholders'), 'aria-describedby': 'kkpdf-canvas-inline-help',
+                }).css({ textAlign: layer.align, fontWeight: layer.bold ? 700 : 400 }).appendTo(sheet);
+            position(input, layer);
+            var rect = sheet[0].getBoundingClientRect();
+            if (rect.width && rect.height) {
+                var width = Math.min(100, Math.max(layer.width / size[0] * 100, 90 / rect.width * 100));
+                var height = Math.min(100, Math.max(layer.height / size[1] * 100, 44 / rect.height * 100));
+                input.css({
+                    left: Math.min(layer.x / size[0] * 100, 100 - width) + '%',
+                    top: Math.min(layer.y / size[1] * 100, 100 - height) + '%',
+                    width: width + '%', height: height + '%',
+                });
+            }
+            layerNode(index).addClass('is-editing');
+            inlineEdit = { input: input, index: index };
+            input.on('blur', function () { finishInline(true, false); }).on('keydown', function (event) {
+                if (event.originalEvent && event.originalEvent.isComposing) {
+                    return;
+                }
+                var modifier = event.metaKey || event.ctrlKey;
+                var key = String(event.key || '').toLowerCase();
+                if (key === 'escape' || (modifier && key === 'enter')) {
+                    event.preventDefault();
+                    finishInline(key === 'enter', true);
+                } else if (modifier && (key === 'z' || key === 'y')) {
+                    event.stopPropagation();
+                } else if (modifier && key === 's') {
+                    finishInline(true, true);
+                }
+            }).trigger('focus');
+            input[0].setSelectionRange(layer.text.length, layer.text.length);
+        }
+
+        function updateLayers(indices, replacements, group) {
+            var next = layers.slice();
+            indices.forEach(function (index, offset) { next[index] = replacements[offset]; });
+            return commit(next, group);
+        }
+
         function key(event, index) {
+            if (drag || event.metaKey || event.ctrlKey || (event.originalEvent && event.originalEvent.isComposing)) {
+                return;
+            }
             var offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+            if (event.key === 'F2') {
+                event.preventDefault();
+                startInline(index);
+                return;
+            }
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                select(index, true, event.shiftKey);
+                return;
+            }
             if (event.key === 'Delete' || event.key === 'Backspace') {
                 event.preventDefault();
-                selected = index;
+                if (selection.indexOf(index) === -1) {
+                    choose(index);
+                }
                 erase();
             } else if (offsets[event.key]) {
                 event.preventDefault();
-                selected = index;
+                if (selection.indexOf(index) === -1) {
+                    choose(index);
+                }
+                if (!canEdit(selection) || (event.altKey && selection.length !== 1)) {
+                    refreshSelection();
+                    return;
+                }
                 var rate = event.shiftKey ? 5 : 1;
                 var delta = offsets[event.key].map(function (value) { return value * rate; });
-                replace(changedGeometry(current(), event.altKey ? 'resize' : 'move', delta, false, size), 'canvas-key-' + index);
+                var geometry = dragGeometry(selection.map(function (entry) { return layers[entry]; }),
+                    event.altKey ? 'resize' : 'move', delta, false, size);
+                updateLayers(selection, geometry.layers, 'canvas-key-' + selection.join('-'));
                 render();
                 focusLayer();
-            } else if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                select(index, true);
             }
+        }
+
+        function alignmentTargets() {
+            var other = layers.filter(function (layer, index) {
+                return selection.indexOf(index) === -1 && shown(layer, view);
+            });
+            return size.map(function (extent, axis) {
+                var margin = Number(profile.margin) || 15;
+                var targets = [0, margin, extent / 2, extent - margin, extent];
+                other.forEach(function (layer) {
+                    var start = axis === 0 ? layer.x : layer.y;
+                    var end = start + (axis === 0 ? layer.width : layer.height);
+                    targets.push.apply(targets, anchors([start, end]));
+                });
+                return targets;
+            });
+        }
+
+        function showAlignment(positions) {
+            guideLines.forEach(function (guide, axis) {
+                var value = positions[axis];
+                guide.prop('hidden', value === null);
+                if (value !== null) {
+                    guide.css(axis === 0 ? 'left' : 'top', value / size[axis] * 100 + '%');
+                }
+            });
         }
 
         function pointerDown(event, index, node) {
             var pointer = event.originalEvent;
-            if (pointer.button !== 0 || drag) {
+            if (!pointer || pointer.button !== 0 || drag) {
                 return;
             }
             event.preventDefault();
-            selected = index;
             node.trigger('focus');
-            sheet.find('.kkpdf-canvas-block').removeClass('is-selected');
-            node.addClass('is-selected');
-            var bounds = sheet[0].getBoundingClientRect();
+            if (pointer.shiftKey) {
+                choose(index, true);
+                refreshSelection();
+                return;
+            }
+            var included = selection.indexOf(index) !== -1;
+            if (!included) {
+                choose(index);
+            } else {
+                selected = index;
+            }
+            refreshSelection();
+            if (!canEdit(selection)) {
+                return;
+            }
+            var rect = sheet[0].getBoundingClientRect();
+            if (!rect.width || !rect.height) {
+                return;
+            }
+            var capture = node[0];
             drag = {
-                id: pointer.pointerId, node: node, x: pointer.clientX, y: pointer.clientY, layer: current(),
-                scale: [size[0] / bounds.width, size[1] / bounds.height],
+                id: pointer.pointerId, index: index, initial: selection.map(function (entry) { return layers[entry]; }),
+                x: pointer.clientX - rect.left, y: pointer.clientY - rect.top,
+                scale: [size[0] / rect.width, size[1] / rect.height], targets: alignmentTargets(),
                 mode: $(event.target).hasClass('kkpdf-canvas-grip') ? 'resize' : 'move',
             };
-            node[0].setPointerCapture(pointer.pointerId);
+            if (capture.setPointerCapture) {
+                capture.setPointerCapture(pointer.pointerId);
+            }
         }
 
         function pointerMove(event) {
@@ -320,39 +662,55 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             if (!drag || pointer.pointerId !== drag.id) {
                 return;
             }
-            var delta = [(pointer.clientX - drag.x) * drag.scale[0], (pointer.clientY - drag.y) * drag.scale[1]];
-            if (!drag.next && Math.max(Math.abs(delta[0]), Math.abs(delta[1])) < 0.5) {
+            var rect = sheet[0].getBoundingClientRect();
+            var distance = [pointer.clientX - rect.left - drag.x, pointer.clientY - rect.top - drag.y];
+            if (!drag.next && Math.max(Math.abs(distance[0]), Math.abs(distance[1])) < 3) {
                 return;
             }
-            drag.next = changedGeometry(drag.layer, drag.mode, delta, snap.prop('checked') && !pointer.altKey, size);
-            position(drag.node, drag.next);
-            hints(drag.next);
+            var delta = distance.map(function (value, axis) { return value * drag.scale[axis]; });
+            var alignment = align.prop('checked') && !pointer.altKey ? {
+                targets: drag.targets, tolerance: drag.scale.map(function (scale) { return 6 * scale; }),
+            } : null;
+            var geometry = dragGeometry(drag.initial, drag.mode, delta, snap.prop('checked') && !pointer.altKey, size, alignment);
+            drag.next = geometry.layers;
+            drag.next.forEach(function (layer, index) { position(layerNode(selection[index]), layer); });
+            showAlignment(geometry.guides);
+            hints(drag.next[selection.indexOf(selected)]);
         }
 
         function pointerDone(event) {
             if (!drag || event.originalEvent.pointerId !== drag.id) {
                 return;
             }
-            var next = drag.next;
-            drag = null;
-            if (event.type === 'pointerup' && next) {
-                replace(next);
+            if (event.type === 'pointerup') {
+                pointerMove(event);
             }
-            render();
-            focusLayer();
+            var finished = drag;
+            drag = null;
+            showAlignment([null, null]);
+            if (finished.next) {
+                if (event.type === 'pointerup') {
+                    updateLayers(selection, finished.next);
+                }
+                render();
+                focusLayer();
+            } else if (event.type === 'pointerup' && finished.mode === 'move' && selection.length > 1) {
+                choose(finished.index);
+                refreshSelection();
+            }
         }
 
         function draw() {
             sheet.find('.kkpdf-canvas-block').remove();
             layers.forEach(function (layer, index) {
                 var inactive = !shown(layer, view);
-                if (inactive && index !== selected) {
+                if (inactive && selection.indexOf(index) === -1) {
                     return;
                 }
                 var block = el('button', 'kkpdf-canvas-block kkpdf-canvas-' + layer.kind)
                     .attr({ type: 'button', 'data-canvas-layer': index, 'aria-label': label(layer),
-                        'aria-pressed': String(index === selected) }).appendTo(sheet);
-                block.toggleClass('is-selected', index === selected).toggleClass('is-ghost', inactive);
+                        'data-focus': 'canvas-layer-' + index }).appendTo(sheet);
+                block.toggleClass('is-ghost', inactive);
                 var preview = layer.kind === 'text' ? expand(layer.text, sample, view) : '';
                 if (layer.kind === 'barcode' || layer.kind === 'qr') {
                     var code = el('span', 'kkpdf-canvas-code-mark').attr('aria-hidden', 'true');
@@ -369,11 +727,28 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                     .on('keydown', function (event) { key(event, index); })
                     .on('click', function (event) {
                         if (!event.originalEvent || event.originalEvent.detail === 0) {
-                            select(index, true);
+                            select(index, true, event.shiftKey);
                         }
                     })
+                    .on('dblclick', function () { startInline(index); })
                     .on('pointerdown', function (event) { pointerDown(event, index, block); });
                 position(block, layer);
+            });
+            paintSelection();
+        }
+
+        function paintSelection() {
+            sheet.find('.kkpdf-canvas-block').each(function () {
+                var block = $(this);
+                var index = Number(this.dataset.canvasLayer);
+                var included = selection.indexOf(index) !== -1;
+                if (!included && block.hasClass('is-ghost')) {
+                    block.remove();
+                    return;
+                }
+                block.toggleClass('is-selected', included).toggleClass('is-locked', !!layerState[index].locked)
+                    .toggleClass('has-resize', included && selection.length === 1 && !layerState[index].locked)
+                    .attr('aria-pressed', String(included));
             });
             hints(current());
         }
@@ -429,6 +804,11 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                 inspector.append(el('p', 'kkpdf-canvas-hint', $t('Add an element or select a layer on the page.')));
                 return;
             }
+            if (selection.length > 1) {
+                inspector.append(el('p', 'kkpdf-canvas-hint', $t('%1 layers selected. Select one layer to edit its properties.')
+                    .replace('%1', selection.length)));
+                return;
+            }
             var form = el('div', 'kkpdf-canvas-fields').appendTo(inspector);
             editField(form, 'Layer name', 'name', $('<input>', { type: 'text', maxlength: 60 }).val(layer.name));
             editField(form, 'Print on', 'pages', dropdown(pages, layer.pages), null, true);
@@ -480,7 +860,7 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                     tokenStatus.text(invalid ? $t('Check the placeholder names.')
                         : invalidBarcode || invalidQr ? $t('The current sample has no printable code.') : '');
                 }
-                tokenField.on('input', checkText);
+                tokenField.on('input canvas:check-text', checkText);
                 checkText();
                 ['number', 'order_number', 'date', 'store', 'currency', 'type', 'page', 'pages'].forEach(function (name) {
                     button(tokens, '{{' + name + '}}', function () {
@@ -498,6 +878,12 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                         : $t('QR encodes up to 160 UTF-8 bytes. Verify scanning from the PDF.')));
                 }
             }
+            if (layerState[selected].locked) {
+                inspector.find('input, select, textarea, button').prop('disabled', true);
+                inspector.append(el('p', 'kkpdf-canvas-hint', $t('Unlock this layer to edit it.')));
+            } else if (text) {
+                button(inspector, 'Edit text on page', function () { startInline(selected); });
+            }
         }
 
         function renderList() {
@@ -508,9 +894,9 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                 var layer = layers[conflict];
                 repair.prop('hidden', false).append(el('p', '', $t('%1 overlaps the detachable labels.').replace('%1', label(layer))));
                 var y = Math.floor(band.y - layer.height - 2);
-                if (y >= 0) {
+                if (y >= 0 && !layerState[conflict].locked && !layerState[conflict].group) {
                     button(repair, 'Move above labels', function () {
-                        selected = conflict;
+                        choose(conflict);
                         replace(Object.assign({}, layer, {y: y}));
                         select(conflict, true);
                     });
@@ -519,25 +905,130 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             layers.slice().reverse().forEach(function (layer, reversed) {
                 var index = layers.length - 1 - reversed;
                 var row = el('li', '', '').appendTo(list);
-                var rowButton = button(row, label(layer), function () { select(index, false); });
-                rowButton.attr({ 'aria-pressed': String(selected === index), 'data-focus': 'canvas-stack-' + index });
-                rowButton.append(el('small', '', layer.visible ? $t(pages[layer.pages]) : $t('Hidden')));
+                var rowButton = button(row, label(layer), function (event) { select(index, false, event.shiftKey); });
+                rowButton.attr({ 'aria-pressed': String(selection.indexOf(index) !== -1), 'data-focus': 'canvas-stack-' + index });
+                rowButton.on('keydown', function (event) {
+                    if (event.shiftKey && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault();
+                        select(index, false, true);
+                    } else if (event.key === 'F2') {
+                        event.preventDefault();
+                        startInline(index);
+                    }
+                });
+                var detail = el('span', 'kkpdf-canvas-layer-labels').appendTo(rowButton);
+                if (layerState[index].group) {
+                    detail.append(el('small', '', $t('Group %1').replace('%1', layerState[index].group.number)));
+                }
+                if (layerState[index].locked) {
+                    detail.append(el('small', 'is-locked', $t('Locked')));
+                }
+                detail.append(el('small', '', layer.visible ? $t(pages[layer.pages]) : $t('Hidden')));
             });
             if (!layers.length) {
                 list.append(el('li', 'kkpdf-canvas-hint', $t('No layers yet.')));
             }
         }
 
+        function renderActions() {
+            var editable = canEdit(selection);
+            var group = selected >= 0 ? layerState[selected].group : null;
+            var oneGroup = group && selection.every(function (index) { return layerState[index].group === group; });
+            var grouped = selection.some(function (index) { return layerState[index].group; });
+            buttons.duplicate.prop('disabled', !selection.length || layers.length + selection.length > limit);
+            buttons.delete.prop('disabled', !editable);
+            buttons.front.prop('disabled', !editable || selection.length !== 1 || selected === layers.length - 1);
+            buttons.back.prop('disabled', !editable || selection.length !== 1 || selected <= 0);
+            buttons.group.prop('disabled', !editable || selection.length < 2 || !!oneGroup);
+            buttons.ungroup.prop('disabled', !editable || !grouped);
+            buttons.lock.prop('disabled', !selection.length).text($t(editable || !selection.length ? 'Lock' : 'Unlock'));
+            buttons.copy.prop('disabled', !selection.length);
+            buttons.paste.prop('disabled', !clipboards.has(clipboard));
+        }
+
+        function renderDetails() {
+            renderList();
+            renderInspector();
+            renderActions();
+            remember();
+        }
+
+        function refreshSelection() {
+            paintSelection();
+            renderDetails();
+        }
+
         function render() {
+            if (drag) {
+                drag = null;
+                showAlignment([null, null]);
+            }
             previewSelect.val(view);
             sheet.attr('data-view', view);
             draw();
-            renderList();
-            renderInspector();
-            buttons.duplicate.prop('disabled', selected < 0 || layers.length >= limit);
-            buttons.delete.prop('disabled', selected < 0);
-            buttons.front.prop('disabled', selected < 0 || selected === layers.length - 1);
-            buttons.back.prop('disabled', selected <= 0);
+            renderDetails();
+        }
+
+        function sizeStage() {
+            stage.toggleClass('is-fit', zoom === 'fit');
+            stage.css('--canvas-paper-width', zoom === 'fit' ? '' : pixelWidth(size[0], Number(zoom)) + 'px');
+            remember();
+        }
+
+        function ruler(axis) {
+            var rail = el('div', 'kkpdf-canvas-ruler is-' + (axis === 0 ? 'horizontal' : 'vertical'))
+                .attr('aria-hidden', 'true').appendTo(stage);
+            var coordinate = axis === 0 ? 'left' : 'top';
+            for (var mm = 0; mm < size[axis]; mm += 5) {
+                var tick = el('span', 'kkpdf-canvas-tick').css(coordinate, mm / size[axis] * 100 + '%').appendTo(rail);
+                if (mm % 10 === 0) {
+                    var value = el('span', 'kkpdf-canvas-tick-value', mm).appendTo(tick);
+                    value.toggleClass('is-twenty', mm % 20 === 0).toggleClass('is-fifty', mm % 50 === 0);
+                    tick.addClass('is-major');
+                }
+            }
+        }
+
+        function shortcut(event) {
+            if (!$(event.target).is('.kkpdf-canvas-sheet, .kkpdf-canvas-block, .kkpdf-canvas-layer-list button') ||
+                (event.originalEvent && event.originalEvent.isComposing)) {
+                return;
+            }
+            var key = String(event.key || '').toLowerCase();
+            if (key === 'escape') {
+                event.preventDefault();
+                if (drag) {
+                    render();
+                    focusLayer();
+                } else {
+                    selection = [];
+                    selected = -1;
+                    refreshSelection();
+                    sheet.trigger('focus');
+                }
+            } else if (!drag && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+                var content = clipboards.get(clipboard);
+                if (key === 'c' && selection.length) {
+                    event.preventDefault();
+                    copy();
+                } else if (key === 'v' && content) {
+                    event.preventDefault();
+                    if (!event.repeat) {
+                        insert(content, layers.length);
+                    }
+                } else if (key === 'a') {
+                    event.preventDefault();
+                    selection = [];
+                    layers.forEach(function (layer, index) {
+                        if (shown(layer, view) && selection.indexOf(index) === -1) {
+                            choose(index, true);
+                        }
+                    });
+                    selected = selection.length ? selection[selection.length - 1] : -1;
+                    render();
+                    focusLayer();
+                }
+            }
         }
 
         var addGroup = el('div', 'kkpdf-canvas-tools').attr({ role: 'group', 'aria-label': $t('Add layer') }).appendTo(toolbar);
@@ -551,19 +1042,48 @@ define(['jquery', 'mage/translate'], function ($, $t) {
                 view = this.value;
                 render();
             });
+        var zoomSelect = $('<select>', { 'aria-label': $t('Canvas zoom') }).appendTo(viewTools);
+        zoomSelect.append(el('option', '', $t('Fit width')).val('fit'));
+        [50, 75, 100, 125, 150, 200, 300].forEach(function (value) {
+            zoomSelect.append(el('option', '', $t('%1%').replace('%1', value)).val(value));
+        });
+        zoomSelect.val(zoom).on('change', function () {
+            zoom = this.value;
+            sizeStage();
+        });
         var snapLabel = el('label', '', '').appendTo(viewTools);
-        var snap = $('<input>', { type: 'checkbox', checked: true }).appendTo(snapLabel);
+        var snap = $('<input>', { type: 'checkbox' }).prop('checked', toggles.grid).appendTo(snapLabel)
+            .on('change', function () { toggles.grid = this.checked; });
         snapLabel.append(el('span', '', $t('Snap to 1 mm')));
-        var guides = $('<input>', { type: 'checkbox', checked: true });
-        var guideLabel = el('label', '', '').append(guides, el('span', '', $t('Show guides'))).appendTo(viewTools);
-        guideLabel.on('change', function () { sheet.toggleClass('has-guides', guides.prop('checked')); });
+        var alignLabel = el('label', '', '').appendTo(viewTools);
+        var align = $('<input>', { type: 'checkbox' }).prop('checked', toggles.alignment).appendTo(alignLabel)
+            .on('change', function () { toggles.alignment = this.checked; });
+        alignLabel.append(el('span', '', $t('Snap to alignment guides')));
+        var guides = $('<input>', { type: 'checkbox' }).prop('checked', toggles.guides);
+        var guideLabel = el('label', '', '').append(guides, el('span', '', $t('Show sample guides'))).appendTo(viewTools);
+        guideLabel.on('change', function () {
+            toggles.guides = guides.prop('checked');
+            sheet.toggleClass('has-guides', toggles.guides);
+        });
 
-        sheet = el('div', 'kkpdf-canvas-sheet has-guides').attr({ role: 'group', 'aria-label': $t('Physical page') })
-            .css({ '--canvas-ratio': size.join(' / '), '--canvas-margin': (profile.margin || 15) / size[0] * 100 + '%',
+        var viewport = el('div', 'kkpdf-canvas-viewport').appendTo(board);
+        stage = el('div', 'kkpdf-canvas-stage').attr('dir', 'ltr').appendTo(viewport);
+        el('div', 'kkpdf-canvas-ruler-unit', $t('mm')).attr('aria-hidden', 'true').appendTo(stage);
+        ruler(0);
+        ruler(1);
+        sheet = el('div', 'kkpdf-canvas-sheet').toggleClass('has-guides', toggles.guides)
+            .attr({
+                role: 'group', tabindex: 0, 'aria-label': $t('Physical page'), 'aria-describedby': 'kkpdf-canvas-help',
+                'data-focus': 'canvas-page', 'aria-keyshortcuts': 'Control+A Meta+A Control+V Meta+V',
+            }).css({
+                '--canvas-ratio': size.join(' / '), '--canvas-margin': (profile.margin || 15) / size[0] * 100 + '%',
                 '--canvas-font': { dejavusans: 'Arial, sans-serif', dejavuserif: 'Georgia, serif',
                     dejavusansmono: 'monospace' }[profile.font] || 'Arial, sans-serif',
-                '--canvas-max': size[0] > size[1] ? '1060px' : '680px' }).appendTo(board);
-        var repair = el('div', 'kkpdf-canvas-repair').attr('role', 'status').prependTo(sidebar);
+            }).appendTo(stage);
+        guideLines = ['vertical', 'horizontal'].map(function (direction) {
+            return el('div', 'kkpdf-canvas-snap-line is-' + direction).attr('aria-hidden', 'true').prop('hidden', true)
+                .appendTo(sheet);
+        });
         if (band) {
             el('div', 'kkpdf-canvas-band', $t('Reserved for detachable labels')).css({
                 left: band.x / size[0] * 100 + '%', top: band.y / size[1] * 100 + '%',
@@ -578,8 +1098,16 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         el('div', 'kkpdf-canvas-document-address').appendTo(paperGuide);
         el('div', 'kkpdf-canvas-document-table').appendTo(paperGuide);
         el('div', 'kkpdf-canvas-document-footer').appendTo(paperGuide);
-        sheet.on('pointermove', pointerMove).on('pointerup pointercancel', pointerDone);
-        board.prepend(el('p', 'kkpdf-canvas-hint', $t('%1 × %2 mm · Sample document guides')
+        sheet.on('pointermove', pointerMove).on('pointerup pointercancel lostpointercapture', pointerDone)
+            .on('click', function (event) {
+                if (event.target === this) {
+                    selection = [];
+                    selected = -1;
+                    refreshSelection();
+                }
+            });
+        root.on('keydown', shortcut);
+        board.prepend(el('p', 'kkpdf-canvas-hint', $t('%1 × %2 mm')
             .replace('%1', size[0]).replace('%2', size[1])));
         stack.append(el('h3', '', $t('Layers')));
         list = el('ol', 'kkpdf-canvas-layer-list').appendTo(stack);
@@ -587,15 +1115,31 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         buttons = {
             front: button(actions, 'Move forward', function (event) { bring(1, event); }),
             back: button(actions, 'Move backward', function (event) { bring(-1, event); }),
-            duplicate: button(actions, 'Duplicate', duplicate),
+            duplicate: button(actions, 'Duplicate', function () {
+                insert(copySelection(), selection[selection.length - 1] + 1);
+            }),
             delete: button(actions, 'Remove', erase),
+            group: button(actions, 'Group', function () { groupSelection(); buttons.ungroup.trigger('focus'); }),
+            ungroup: button(actions, 'Ungroup', function () { ungroupSelection(); buttons.group.trigger('focus'); }),
+            lock: button(actions, 'Lock', function () { setLocked(canEdit(selection)); }),
+            copy: button(actions, 'Copy', copy).attr('aria-keyshortcuts', 'Control+C Meta+C'),
+            paste: button(actions, 'Paste', function () { insert(clipboards.get(clipboard), layers.length); })
+                .attr('aria-keyshortcuts', 'Control+V Meta+V'),
         };
-        sidebar.append(el('p', 'kkpdf-canvas-hint', $t('Drag to move. Use the corner handle to resize. Arrow keys move 1 mm, Shift moves 5 mm, and Alt resizes. Layers print over the document.')));
+        sidebar.append(
+            el('p', 'kkpdf-canvas-hint', $t('Shift-click layers or use Shift+Enter to select several. Drag to move and use the corner handle to resize. Arrow keys move 1 mm. Shift moves 5 mm, and Alt resizes.'))
+                .attr('id', 'kkpdf-canvas-help'),
+            el('p', 'kkpdf-canvas-hint', $t('Double-click text or press F2 to edit. Use Ctrl or Command with Enter to apply, or Esc to cancel.'))
+                .attr('id', 'kkpdf-canvas-inline-help'),
+            el('p', 'kkpdf-canvas-hint', $t('Groups and locks apply while editing this profile. Copy and paste layers between profiles open in this Studio page.'))
+        );
+        sizeStage();
         render();
     }
 
     mount.geometry = {
-        dispatchBand: dispatchBand, paper: paper, fit: fit, make: make, move: changedGeometry, shown: shown, expand: expand, normalize: normalize,
+        dispatchBand: dispatchBand, paper: paper, fit: fit, make: make, move: changedGeometry, shown: shown,
+        expand: expand, normalize: normalize, drag: dragGeometry, paste: pasteLayers, pixelWidth: pixelWidth,
     };
     return mount;
 });

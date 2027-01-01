@@ -66,6 +66,11 @@ try {
     $record = $profiles->save(0, 0, $profile, 'publish', 'Catalog test');
     $pdf = $documents->render('catalog', $products);
     $check(count($parse($pdf)->pages) === 6, 'published cover and five separate product pages');
+    $compact = $schema->validate([
+        'brochure_contents' => true, 'brochure_products_per_page' => 3, 'brochure_image' => false
+    ] + $profile);
+    $volume = $documents->catalogVolume($products, $compact, null);
+    $check(count($parse($volume)->pages) === 4, 'private price-free volume contains a cover, contents and two product pages');
     $product = $schema->validate([
         'type' => 'product', 'columns' => ['name', 'price'], 'brochure_cover' => false,
         'column_style' => ['name' => ['width' => 60], 'price' => ['width' => 40]]

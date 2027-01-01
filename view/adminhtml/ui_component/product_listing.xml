@@ -25,6 +25,13 @@
           <label translate="true">Print Warehouse Stock Worksheet</label>
         </settings>
       </action>
+      <action name="kkpdf_stock_zpl">
+        <settings>
+          <url path="kkpdf/catalog/stock"><param name="format">zpl</param></url>
+          <type>kkpdf_stock_zpl</type>
+          <label translate="true">Download Zebra ZPL Stock Labels</label>
+        </settings>
+      </action>
       <action name="kkpdf_queue_product">
         <settings>
           <url path="kkpdf/jobs/submit"><param name="origin">product</param></url>

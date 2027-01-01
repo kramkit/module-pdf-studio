@@ -5,6 +5,7 @@ namespace KramKit\PdfStudio\Model\Queue;
 
 use KramKit\PdfStudio\Model\Documents;
 use KramKit\PdfStudio\Model\Invoice\Service;
+use KramKit\PdfStudio\Model\Profile\Repository as Profiles;
 use KramKit\PdfStudio\Model\Source;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\State;
@@ -22,7 +23,8 @@ class Worker
         private Documents $documents,
         private Service $electronic,
         private State $state,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private Profiles $profiles
     ) {
     }
 
@@ -30,14 +32,20 @@ class Worker
     public function run(): string
     {
         $this->jobs->maintain();
-        $job = $this->jobs->claim();
-        if (!$job) {
-            return 'idle';
-        }
-        return $this->journal->scoped(fn() => $this->build($job));
+        return $this->jobs->process(fn(array $job): string => $this->journal->scoped(fn() => $this->build($job)));
     }
 
     private function build(array $job): string
+    {
+        try {
+            $payload = Payload::decode($job['selection'], $job['kind']);
+        } catch (\Throwable $error) {
+            return $this->fail($job, 'changed', $error);
+        }
+        return $this->profiles->withSnapshot($payload['profiles'], fn() => $this->archive($job, $payload['records']));
+    }
+
+    private function archive(array $job, array $records): string
     {
         $type = $job['kind'];
         $format = $job['format'];
@@ -47,7 +55,6 @@ class Worker
         $archive = null;
         $reason = 'access';
         try {
-            $records = json_decode($job['selection'], true, 8, JSON_THROW_ON_ERROR);
             $this->policy->validate($type, $format, $records);
             if (!$this->access->worker((int)$job['owner_id'], $type, $format)) {
                 $this->jobs->fail($job, 'access');
@@ -126,10 +133,8 @@ class Worker
             }
             $reason = 'file';
             return $this->jobs->finish($job, $path) ? 'ready' : 'cancelled';
-        } catch (\Throwable $e) {
-            $this->jobs->fail($job, $e instanceof \LengthException ? 'size' : $reason);
-            $this->logger->warning('PDF Studio print job failed.', ['job' => (int)$job['job_id'], 'error_type' => $e::class]);
-            return 'failed';
+        } catch (\Throwable $error) {
+            return $this->fail($job, $error instanceof \LengthException ? 'size' : $reason, $error);
         } finally {
             if ($archive !== null) {
                 $archive->unchangeAll();
@@ -144,5 +149,12 @@ class Worker
                 rmdir($directory);
             }
         }
+    }
+
+    private function fail(array $job, string $reason, \Throwable $error): string
+    {
+        $this->jobs->fail($job, $reason);
+        $this->logger->warning('PDF Studio print job failed.', ['job' => (int)$job['job_id'], 'error_type' => $error::class]);
+        return 'failed';
     }
 }

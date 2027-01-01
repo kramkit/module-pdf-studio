@@ -61,24 +61,19 @@ class Labels
 
     private static function paper(array $p): array
     {
-        $sizes = ['A4' => [210, 297], 'A5' => [148, 210], 'Letter' => [215.9, 279.4], 'Legal' => [215.9, 355.6]];
         if (($p['paper'] ?? '') === 'custom') {
             $w = $p['width'] ?? null;
             $h = $p['height'] ?? null;
             if (!is_numeric($w) || !is_numeric($h) || $w < 80 || $h < 80 || $w > 500 || $h > 500) {
                 throw new LocalizedException(__('Choose a valid paper size.'));
             }
-            $size = [min((float)$w, (float)$h), max((float)$w, (float)$h)];
-        } else {
-            $size = $sizes[$p['paper'] ?? ''] ?? null;
-            if (!$size) {
-                throw new LocalizedException(__('Choose a valid paper size.'));
-            }
+        } elseif (!isset(Paper::FORMATS[$p['paper'] ?? ''])) {
+            throw new LocalizedException(__('Choose a valid paper size.'));
         }
         if (!in_array($p['orientation'] ?? null, ['P', 'L'], true)) {
             throw new LocalizedException(__('Choose a valid paper orientation.'));
         }
-        return $p['orientation'] === 'L' ? array_reverse($size) : $size;
+        return Paper::size($p);
     }
 
     public static function paint(Mpdf $pdf, array $profile, array $data): void

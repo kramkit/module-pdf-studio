@@ -56,12 +56,18 @@ class Invoice extends Command
                 $creditSample => 'Sample credit note',
                 default => 'Sample'
             };
+            $target = $input->getOption('output');
+            if ($target === null && $entityId !== null) {
+                $entity = $id !== null ? $this->invoices->get((int)$id) : $this->creditmemos->get((int)$creditId);
+                $size = $this->service->checkSize($format, $entity);
+                $output->writeln(sprintf('%s checked, %s, %d bytes, no original issued', $label, $mime, $size));
+                return self::SUCCESS;
+            }
             $bytes = match (true) {
                 $id !== null => $this->service->export($format, $this->invoices->get((int)$id)),
                 $creditId !== null => $this->service->export($format, $this->creditmemos->get((int)$creditId)),
                 default => $this->service->example($format, null, $creditSample ? 'creditmemo' : 'invoice')
             };
-            $target = $input->getOption('output');
             if ($target !== null) {
                 $this->save($target, $bytes);
             }

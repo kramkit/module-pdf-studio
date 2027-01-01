@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace KramKit\PdfStudio\Model\Data;
 
 use KramKit\PdfStudio\Model\Layout\Brochure;
+use Magento\Catalog\Model\Product;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -18,7 +19,7 @@ class CatalogData
     ) {
     }
 
-    public function build(string $type, array $products, array $profile, int $storeId): array
+    public function build(string $type, array $products, array $profile, int $storeId, ?CatalogPricing $pricing = null): array
     {
         $profile['type'] = $type;
         $store = $this->stores->getStore($storeId);
@@ -28,7 +29,10 @@ class CatalogData
         $sortByPrice = ItemSort::numericKey($profile) === 'price';
         $showPrice = !$brochure || in_array('price', $profile['columns'], true);
         foreach ($products as $product) {
-            $price = ($showPrice || $sortByPrice) && !$product->isComposite() ? $product->getPrice() : null;
+            $price = null;
+            if ($showPrice || $sortByPrice) {
+                $price = $pricing !== null ? $pricing->unitPrice($product) : (!$product->isComposite() ? $product->getPrice() : null);
+            }
             if ($sortByPrice) {
                 $sortValues[] = $price;
             }
@@ -46,6 +50,15 @@ class CatalogData
                     default => ''
                 };
                 $item['options'] = '';
+                if (!empty($profile['brochure_product_qr']) && $product instanceof Product && (int)$product->getId() > 0) {
+                    $url = $product->getUrlModel()->getUrl($product, ['_ignore_category' => true, '_nosid' => true]);
+                    if (Brochure::safeProductUrl($url)) {
+                        $item['product_url'] = $url;
+                    }
+                }
+                if ($pricing !== null) {
+                    $item['price_context'] = (string)__('Group %1, quantity %2', $pricing->group(), $pricing->quantity());
+                }
             } else {
                 $text = trim(strip_tags((string)$product->getShortDescription()));
                 $text = preg_replace('/\{\{.*?\}\}/s', '', $text);
@@ -54,12 +67,17 @@ class CatalogData
             $items[] = $item;
         }
         $items = ItemSort::rows($items, $profile, $sortValues);
-        return [
+        $data = [
             'type' => $type, 'number' => $type === 'product' ? $items[0]['sku'] : $store->getCode(),
             'date' => $this->timezone->formatDate(null, \IntlDateFormatter::MEDIUM),
             'order_number' => '', 'customer_name' => '', 'currency' => $store->getBaseCurrencyCode(),
             'items' => $items, 'totals' => [], 'notes' => ''
         ];
+        if ($pricing !== null) {
+            $data['price_context'] = (string)__('Private catalog · Customer group %1 · Quantity %2 · Unit amounts exclude options.',
+                $pricing->group(), $pricing->quantity());
+        }
+        return $data;
     }
 
     private static function plainDescription(string $source, int $limit): string

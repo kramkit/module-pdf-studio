@@ -27,7 +27,7 @@ final class Canvas
         if (!is_array($layers) || !array_is_list($layers) || count($layers) > self::LIMIT) {
             throw new LocalizedException(__('Use up to %1 canvas layers.', self::LIMIT));
         }
-        $paper = self::paper($profile);
+        $paper = Paper::size($profile);
         foreach ($layers as $index => $candidate) {
             if (!is_array($candidate) || array_diff_key($candidate, self::DEFAULTS)) {
                 throw new LocalizedException(__('Canvas layer %1 has unsupported settings.', $index + 1));
@@ -79,14 +79,6 @@ final class Canvas
     {
         return is_string($value) && mb_check_encoding($value, 'UTF-8') && mb_strlen($value) <= $limit
             && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value);
-    }
-
-    private static function paper(array $p): array
-    {
-        $formats = ['A4' => [210, 297], 'A5' => [148, 210], 'Letter' => [215.9, 279.4], 'Legal' => [215.9, 355.6]];
-        $key = $p['paper'] ?? 'A4';
-        $size = $key === 'custom' ? [$p['width'], $p['height']] : ($formats[$key] ?? $formats['A4']);
-        return ($p['orientation'] ?? 'P') === 'L' ? [max($size), min($size)] : [min($size), max($size)];
     }
 
     public static function paint(Mpdf $pdf, array $p, array $data, Tokens $tokens): void

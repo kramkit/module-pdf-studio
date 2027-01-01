@@ -27,17 +27,30 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         }
 
         var fields = $('<div>', {'class': 'kkpdf-fields'}).appendTo(panel);
-        var description = $('<div>', {'class': 'kkpdf-field'}).appendTo(fields);
-        var id = 'kkpdf-brochure_description';
-        $('<label>', {for: id}).text($t('Product description')).appendTo(description);
-        var select = $('<select>', {id: id, 'data-focus': id}).appendTo(description);
-        $.each({short: 'Short description', full: 'Full description', none: 'None'}, function (value, label) {
-            $('<option>').val(value).text($t(label)).appendTo(select);
-        });
-        select.val(profile.brochure_description).on('change', function () {
-            var value = this.value;
-            options.change(function (next) { next.brochure_description = value; }, true);
-        });
+        function choice(key, label, values, fallback) {
+            var field = $('<div>', {'class': 'kkpdf-field'}).appendTo(fields);
+            var id = 'kkpdf-' + key;
+            $('<label>', {for: id}).text($t(label)).appendTo(field);
+            var select = $('<select>', {id: id, 'data-focus': id}).appendTo(field);
+            $.each(values, function (value, optionLabel) {
+                $('<option>').val(value).text($t(optionLabel)).appendTo(select);
+            });
+            select.val(profile[key] || fallback).on('change', function () {
+                var value = this.value;
+                options.change(function (next) { next[key] = value; }, true);
+            });
+        }
+
+        choice('brochure_description', 'Product description', {short: 'Short description', full: 'Full description', none: 'None'}, 'short');
+        if (profile.type === 'catalog') {
+            choice('brochure_products_per_page', 'Maximum products per page', {1: '1', 2: '2', 3: '3', 4: '4'}, 1);
+            toggle(fields, 'brochure_contents', 'Include a linked table of contents', !!profile.brochure_contents, function (next, value) {
+                next.brochure_contents = value;
+            });
+            toggle(fields, 'brochure_comparison', 'Compare selected product attributes', !!profile.brochure_comparison, function (next, value) {
+                next.brochure_comparison = value;
+            });
+        }
 
         toggle(fields, 'brochure_cover', 'Include a branded cover', !!profile.brochure_cover, function (next, value) {
             next.brochure_cover = value;
@@ -45,7 +58,15 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         toggle(fields, 'brochure_image', 'Include product images', !!profile.brochure_image, function (next, value) {
             next.brochure_image = value;
         });
-        $('<p>', {'class': 'kkpdf-help'}).text($t('Choose SKU, item barcode, price and other product fields in Content. Open the sample PDF to check the brochure.'))
+        if (profile.brochure_image) {
+            toggle(fields, 'brochure_gallery', 'Include up to three gallery thumbnails', !!profile.brochure_gallery, function (next, value) {
+                next.brochure_gallery = value;
+            });
+        }
+        toggle(fields, 'brochure_product_qr', 'Include product links and QR codes', !!profile.brochure_product_qr, function (next, value) {
+            next.brochure_product_qr = value;
+        });
+        $('<p>', {'class': 'kkpdf-help'}).text($t('Choose product attributes and other fields in Content. Preview a product record to check its gallery and product link.'))
             .appendTo(panel);
     };
 });

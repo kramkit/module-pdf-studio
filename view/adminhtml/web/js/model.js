@@ -17,6 +17,7 @@ define([
     var privateTypes = ['gift', 'terms'];
     var catalog = ['product', 'catalog'];
     var noPrice = ['gift', 'packing', 'pick', 'return', 'shipment', 'terms'];
+    var receipts = { receipt58: {width: 58, margin: 8, font: 10, columns: 3}, receipt80: {width: 80, margin: 10, font: 12, columns: 4} };
     var money = ['price', 'price_incl', 'discount', 'tax', 'tax_rate', 'total', 'total_incl'];
     var nonMoney = ['position', 'check', 'image', 'name', 'sku', 'qty', 'attribute', 'barcode'];
 
@@ -248,12 +249,13 @@ define([
 
     function geometry(config) {
         var formats = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6] };
+        var receipt = receipts[config.paper];
         var clamp = function (value, min, max, fallback) {
             return Math.max(min, Math.min(max, Number(value) || fallback));
         };
         var size = config.paper === 'custom'
             ? [clamp(config.width, 80, 500, 210), clamp(config.height, 80, 500, 297)]
-            : formats[config.paper] || formats.A4;
+            : receipt ? [receipt.width, 200] : formats[config.paper] || formats.A4;
         var landscape = config.orientation === 'L';
         return {
             width: landscape ? Math.max.apply(null, size) : Math.min.apply(null, size),
@@ -361,6 +363,7 @@ define([
         history: history,
         move: move,
         geometry: geometry,
+        receipts: receipts,
         kinds: kinds,
         conditions: conditions,
         builtin: builtin,

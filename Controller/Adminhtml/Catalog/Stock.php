@@ -5,6 +5,7 @@ namespace KramKit\PdfStudio\Controller\Adminhtml\Catalog;
 
 use KramKit\PdfStudio\Model\Data\StockSheet;
 use KramKit\PdfStudio\Model\Layout\Renderer;
+use KramKit\PdfStudio\Model\Layout\Zpl;
 use KramKit\PdfStudio\Model\Settings;
 use Magento\Backend\App\Action;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
@@ -28,7 +29,8 @@ class Stock extends Action implements HttpPostActionInterface
         private Settings $settings,
         private StockSheet $stockSheet,
         private Renderer $renderer,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private Zpl $zpl
     ) {
         parent::__construct($context);
     }
@@ -73,10 +75,20 @@ class Stock extends Action implements HttpPostActionInterface
             if (count($products) !== $count) {
                 throw new LocalizedException(__('Choose a store view on the website that carries all selected products.'));
             }
-            $bytes = $this->renderer->render([$this->stockSheet->sheet($store, $products)]);
+            $format = $request->getParam('format', 'pdf');
+            if (!in_array($format, ['pdf', 'zpl'], true)) {
+                throw new LocalizedException(__('Choose PDF or Zebra ZPL for this stock export.'));
+            }
+            $sheet = $this->stockSheet->sheet($store, $products);
+            $zebra = $format === 'zpl';
+            $bytes = $zebra ? $this->zpl->render($sheet[1]['items'], array_filter([
+                'dpi' => $request->getParam('dpi'), 'width_mm' => $request->getParam('width_mm'),
+                'height_mm' => $request->getParam('height_mm'), 'copies' => $request->getParam('copies')
+            ], static fn($value): bool => $value !== null)) : $this->renderer->render([$sheet]);
             return $this->resultFactory->create(ResultFactory::TYPE_RAW)
-                ->setHeader('Content-Type', 'application/pdf', true)
-                ->setHeader('Content-Disposition', 'attachment; filename="warehouse-stock-worksheet.pdf"', true)
+                ->setHeader('Content-Type', $zebra ? 'application/octet-stream' : 'application/pdf', true)
+                ->setHeader('Content-Disposition', $zebra ? 'attachment; filename="warehouse-stock-labels.zpl"'
+                    : 'attachment; filename="warehouse-stock-worksheet.pdf"', true)
                 ->setHeader('Cache-Control', 'private, no-store', true)
                 ->setContents($bytes);
         } catch (LocalizedException $error) {

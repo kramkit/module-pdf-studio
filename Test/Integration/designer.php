@@ -31,6 +31,12 @@ $check = static function (bool $valid, string $test): void {
     }
     echo 'PASS ' . $test . PHP_EOL;
 };
+$page = $om->create(\KramKit\PdfStudio\Controller\Adminhtml\Studio\Index::class);
+$om->get(\Magento\Csp\Model\Collector\ControllerCollector::class)->setCurrentActionInstance($page);
+$policies = $om->get(\Magento\Csp\Api\PolicyCollectorInterface::class)->collect();
+$frame = array_values(array_filter($policies, static fn($policy) => $policy->getId() === 'frame-src'));
+$check(count($frame) === 1 && str_contains($frame[0]->getValue(), 'blob:') && str_contains($frame[0]->getValue(), "'self'"),
+    'Studio permits local PDF frames while preserving existing frame sources');
 $schema = $om->get(Schema::class);
 $profiles = $om->get(Repository::class);
 $preview = static function (array $profile, string $format, int $status = 200) use ($om): string {
@@ -132,7 +138,11 @@ try {
     $row = $rows[$id];
     $check($rows[$pack['id']]['loadRevision'] && $rows[$pack['id']]['config']['insert_pdf'] === ''
         && $profiles->revision($pack['id'], 1) == $examples['dispatch-pack'], 'insert loads only on revision request');
-    $check(count($studio['catalog']) === 6 && count($studio['barcodes']) === count(\KramKit\PdfStudio\Model\Layout\Barcode::TYPES) && count($studio['labelTypes']) === 6,
+    $groups = array_column($studio['catalog'], 'source');
+    $builtIn = ['product', 'item', 'document', 'order', 'shipping', 'customer'];
+    $check(array_slice($groups, 0, 6) === $builtIn && count($groups) === count(array_unique($groups))
+        && !array_diff($groups, [...$builtIn, 'custom_order', 'custom_item']) && count($studio['collections']) === 25
+        && count($studio['barcodes']) === count(\KramKit\PdfStudio\Model\Layout\Barcode::TYPES) && count($studio['labelTypes']) === 6,
         'Magento attribute collection and editor choices');
     $check($row['loadRevision'] && $row['config']['background_pdf'] === '', 'initial editor data omits background bytes');
     $profiles->save($id, 1, ['background_pdf' => '', 'background_name' => ''] + $dispatch, 'draft', 'Studio test');

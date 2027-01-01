@@ -2,6 +2,10 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
     <module name="KramKit_PdfStudio">
         <sequence>
+            <module name="Magento_Csp"/>
+            <module name="Magento_GraphQl"/>
+            <module name="Magento_Webapi"/>
+            <module name="Magento_InventoryApi"/>
             <module name="Magento_Sales"/>
             <module name="Magento_Catalog"/>
             <module name="Magento_Email"/>

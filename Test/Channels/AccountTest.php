@@ -28,6 +28,28 @@ require_once __DIR__ . '/../../Controller/Account/Download.php';
 
 final class AccountTest extends TestCase
 {
+    public function testGuestsAndMalformedIdsAreDeniedBeforeLookingUpAnOrder(): void
+    {
+        // A page-only account plugin can return void before a GET controller even executes.
+        self::assertFalse(is_a(Download::class, \Magento\Customer\Controller\AccountInterface::class, true));
+        foreach ([[false, '42'], [true, ['42']], [true, '42invalid'], [true, '0']] as [$signedIn, $id]) {
+            $request = $this->createStub(RequestInterface::class);
+            $request->method('getParam')->willReturnMap([['type', null, 'order'], ['id', null, $id]]);
+            $session = $this->createStub(Session::class);
+            $session->method('isLoggedIn')->willReturn($signedIn);
+            $session->method('getCustomerId')->willReturn($signedIn ? 10 : 0);
+            [$results, $forward] = $this->forwardResult();
+            $orders = $this->createMock(OrderRepositoryInterface::class);
+            $orders->expects(self::never())->method('get');
+            $controller = new Download($request, $results, $session, $orders,
+                $this->createStub(InvoiceRepositoryInterface::class), $this->createStub(ShipmentRepositoryInterface::class),
+                $this->createStub(CreditmemoRepositoryInterface::class), $this->createStub(Documents::class),
+                $this->createStub(Settings::class), new NullLogger(), $this->createStub(OrderConfig::class),
+                $this->createStub(\KramKit\PdfStudio\Model\Invoice\Service::class));
+            self::assertSame($forward, $controller->execute());
+        }
+    }
+
     public function testAnotherCustomersOrderCannotBeDownloaded(): void
     {
         $request = $this->createStub(RequestInterface::class);
@@ -72,7 +94,10 @@ final class AccountTest extends TestCase
         [$results, $forward] = $this->forwardResult();
         $orders = $this->createMock(OrderRepositoryInterface::class);
         $orders->expects(self::never())->method('get');
-        $controller = new Download($request, $results, $this->createStub(Session::class), $orders,
+        $session = $this->createStub(Session::class);
+        $session->method('isLoggedIn')->willReturn(true);
+        $session->method('getCustomerId')->willReturn(10);
+        $controller = new Download($request, $results, $session, $orders,
             $this->createStub(InvoiceRepositoryInterface::class), $this->createStub(ShipmentRepositoryInterface::class),
             $this->createStub(CreditmemoRepositoryInterface::class), $this->createStub(Documents::class),
             $this->createStub(Settings::class), new NullLogger(), $this->createStub(OrderConfig::class),

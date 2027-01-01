@@ -36,6 +36,12 @@ class Preview extends Action
             return ['pages' => Background::review($profile),
                 'insertPages' => \KramKit\PdfStudio\Model\Layout\Inserts::review($profile), 'config' => $profile];
         }
+        if ($format === 'health') {
+            if ($this->field('entity_id') !== '') {
+                throw new LocalizedException(__('Choose sample data to run the document health check.'));
+            }
+            return $this->documents->health($profile, $this->scenario());
+        }
         $preflight = $format === 'preflight';
         if ($format !== 'pdf' && (!in_array($profile['type'], ['invoice', 'creditmemo'], true) || (!$preflight && !isset(Service::FORMATS[$format])))) {
             throw new LocalizedException(__('Choose an invoice or credit memo profile and a supported export format.'));
@@ -61,7 +67,9 @@ class Preview extends Action
         }
         $mime = 'application/pdf';
         if ($format === 'pdf') {
-            $bytes = $this->documents->preview($profile, $entity);
+            $scenario = $entity ? 'standard' : $this->scenario();
+            $bytes = $scenario === 'standard' ? $this->documents->preview($profile, $entity)
+                : $this->documents->previewScenario($profile, $scenario);
         } else {
             $mime = $this->invoices->mime($format);
             $bytes = $entity ? $this->invoices->export($format, $entity, $profile)
@@ -74,5 +82,11 @@ class Preview extends Action
             ->setHeader('Content-Disposition', $disposition, true)
             ->setHeader('Cache-Control', 'private, no-store', true)
             ->setContents($bytes);
+    }
+
+    private function scenario(): string
+    {
+        $value = $this->field('scenario');
+        return $value === '' ? 'standard' : $value;
     }
 }

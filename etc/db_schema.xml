@@ -18,6 +18,19 @@
         <constraint xsi:type="primary" referenceId="PRIMARY"><column name="profile_id"/><column name="revision"/></constraint>
         <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_REVISION_PROFILE_ID_KRAMKIT_PDF_PROFILE_PROFILE_ID" table="kramkit_pdf_revision" column="profile_id" referenceTable="kramkit_pdf_profile" referenceColumn="profile_id" onDelete="CASCADE"/>
     </table>
+    <table name="kramkit_pdf_brand_link" resource="default" engine="innodb" comment="PDF Studio Brand Kit Links">
+        <column xsi:type="int" name="recipient_profile_id" unsigned="true" nullable="false" comment="Recipient Profile ID"/>
+        <column xsi:type="int" name="recipient_revision" unsigned="true" nullable="false" comment="Applied Recipient Revision"/>
+        <column xsi:type="int" name="source_profile_id" unsigned="true" nullable="false" comment="Brand Source Profile ID"/>
+        <column xsi:type="int" name="source_revision" unsigned="true" nullable="false" comment="Applied Source Revision"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Profile Store Scope"/>
+        <column xsi:type="boolean" name="include_background" nullable="false" default="false" comment="Include PDF Background"/>
+        <column xsi:type="boolean" name="include_layers" nullable="false" default="false" comment="Include Canvas Layers"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="recipient_profile_id"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_BRAND_LINK_RECIPIENT_PROFILE_ID" table="kramkit_pdf_brand_link" column="recipient_profile_id" referenceTable="kramkit_pdf_profile" referenceColumn="profile_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_PDF_BRAND_LINK_SOURCE_PROFILE_ID" table="kramkit_pdf_brand_link" column="source_profile_id" referenceTable="kramkit_pdf_profile" referenceColumn="profile_id" onDelete="CASCADE"/>
+        <index referenceId="KRAMKIT_PDF_BRAND_LINK_SOURCE_SCOPE" indexType="btree"><column name="source_profile_id"/><column name="store_id"/></index>
+    </table>
     <table name="kramkit_pdf_job" resource="default" engine="innodb" comment="PDF Studio Print Jobs">
         <column xsi:type="int" name="job_id" unsigned="true" identity="true" nullable="false" comment="Job Id"/>
         <column xsi:type="int" name="owner_id" unsigned="true" nullable="false" comment="Owner Id"/>
@@ -66,11 +79,50 @@
         <column xsi:type="smallint" name="total" unsigned="true" nullable="false" comment="Total"/>
         <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Bytes"/>
         <column xsi:type="int" name="job_id" unsigned="true" nullable="false" comment="Job Id"/>
+        <column xsi:type="int" name="record_id" unsigned="true" nullable="true" comment="Record Id"/>
+        <column xsi:type="int" name="store_id" unsigned="true" nullable="true" comment="Store Id"/>
+        <column xsi:type="int" name="profile_id" unsigned="true" nullable="true" comment="Profile Id"/>
+        <column xsi:type="int" name="profile_revision" unsigned="true" nullable="true" comment="Profile Revision"/>
         <column xsi:type="varchar" name="channel" length="20" nullable="false" comment="Channel"/>
         <column xsi:type="timestamp" name="created_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Created At"/>
         <constraint xsi:type="primary" referenceId="PRIMARY"><column name="event_id"/></constraint>
         <index referenceId="KRAMKIT_PDF_EVENT_OWNER_ID_EVENT_ID" indexType="btree"><column name="owner_id"/><column name="event_id"/></index>
         <index referenceId="KRAMKIT_PDF_EVENT_CREATED_AT" indexType="btree"><column name="created_at"/></index>
         <index referenceId="KRAMKIT_PDF_EVENT_JOB_ID" indexType="btree"><column name="job_id"/></index>
+    </table>
+    <table name="kramkit_pdf_print_destination_job" resource="default" engine="innodb" comment="PDF Studio Automatic Print Jobs">
+        <column xsi:type="int" name="job_id" unsigned="true" identity="true" nullable="false" comment="Job ID"/>
+        <column xsi:type="varchar" name="dedupe_key" length="64" nullable="false" comment="Document Destination Dedupe Key"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store View ID"/>
+        <column xsi:type="int" name="record_id" unsigned="true" nullable="false" comment="Sales Record ID"/>
+        <column xsi:type="varchar" name="event" length="24" nullable="false" comment="Sales Event"/>
+        <column xsi:type="varchar" name="document" length="24" nullable="false" comment="Document Type"/>
+        <column xsi:type="varchar" name="transport" length="12" nullable="false" comment="Printer Transport"/>
+        <column xsi:type="varchar" name="printer" length="64" nullable="false" comment="Printer Name or ID"/>
+        <column xsi:type="varchar" name="status" length="16" nullable="false" default="queued" comment="Handoff Status"/>
+        <column xsi:type="smallint" name="attempt" unsigned="true" nullable="false" default="0" comment="Attempt Count"/>
+        <column xsi:type="varchar" name="lease" length="32" nullable="false" default="" comment="Worker Lease"/>
+        <column xsi:type="varchar" name="reason" length="48" nullable="false" default="" comment="Handoff Status Reason"/>
+        <column xsi:type="varchar" name="reference" length="96" nullable="false" default="" comment="Destination Reference"/>
+        <column xsi:type="timestamp" name="available_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Available At"/>
+        <column xsi:type="timestamp" name="updated_at" default="CURRENT_TIMESTAMP" on_update="false" nullable="false" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="job_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_PDF_PRINT_DEST_JOB_DEDUPE"><column name="dedupe_key"/></constraint>
+        <index referenceId="KRAMKIT_PDF_PRINT_DEST_JOB_AVAILABLE" indexType="btree"><column name="status"/><column name="available_at"/></index>
+        <index referenceId="KRAMKIT_PDF_PRINT_DEST_JOB_UPDATED" indexType="btree"><column name="status"/><column name="updated_at"/></index>
+    </table>
+    <table name="kramkit_pdf_electronic_original" resource="sales" engine="innodb" comment="PDF Studio Electronic Originals">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store ID"/>
+        <column xsi:type="varchar" name="document_type" length="16" nullable="false" comment="Sales Document Type"/>
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" comment="Sales Document ID"/>
+        <column xsi:type="varchar" name="format" length="16" nullable="false" comment="Electronic Format"/>
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order ID"/>
+        <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Original File Length"/>
+        <column xsi:type="mediumtext" name="content" nullable="true" comment="Encrypted Original"/>
+        <column xsi:type="datetime" name="issued_at" nullable="true" comment="First Issued At UTC"/>
+        <column xsi:type="datetime" name="purged_at" nullable="true" comment="Purged At UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/><column name="document_type"/><column name="entity_id"/><column name="format"/>
+        </constraint>
     </table>
 </schema>

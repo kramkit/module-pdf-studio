@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace KramKit\PdfStudio\Block\Adminhtml;
 
 use KramKit\PdfStudio\Model\Queue\Access;
+use KramKit\PdfStudio\Model\Queue\DocumentCenter;
 use KramKit\PdfStudio\Model\Queue\History;
 use KramKit\PdfStudio\Model\Queue\Policy;
 use KramKit\PdfStudio\Model\Queue\Repository;
@@ -20,7 +21,10 @@ class Jobs extends Template
         private Access $access,
         private Repository $jobs,
         private History $history,
+        private DocumentCenter $center,
         private Settings $settings,
+        private \KramKit\PdfStudio\Model\Printing\Repository $destinations,
+        private \Magento\Framework\AuthorizationInterface $authorization,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -70,14 +74,23 @@ class Jobs extends Template
             ];
         }
         $jobs = array_slice($jobs, 0, 25);
-        $events = array_slice($events, 0, 25);
+        $events = $this->center->decorate(array_slice($events, 0, 25));
+        $handoffs = [];
+        if ($this->authorization->isAllowed('KramKit_PdfStudio::destinations')) {
+            foreach ($this->destinations->listing() as $row) {
+                if ($this->access->permits($row['document'], 'pdf')) {
+                    $handoffs[] = $row;
+                }
+            }
+        }
+        $mailFailures = $this->access->audit() ? $this->history->mailFailures() : 0;
         foreach ($jobs as &$job) {
             $job['allowed'] = $this->access->permits($job['kind'], $job['format']);
             $job['hint'] = Policy::reason((string)$job['reason']);
         }
         unset($job);
         return compact('plan', 'choices', 'stores', 'jobs', 'events', 'filters', 'pager') + [
-            'audit' => $this->access->audit(),
+            'handoffs' => $handoffs, 'audit' => $this->access->audit(), 'mailFailures' => $mailFailures,
             'formKey' => $this->formKey->getFormKey(),
             'refresh' => $makeUrl($pages + $filters),
             'options' => [

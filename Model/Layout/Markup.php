@@ -23,6 +23,15 @@ class Markup
         return nl2br($this->escape($text), false);
     }
 
+    private function receiptWrap(string $text, array $profile, int $width): string
+    {
+        if (!Paper::receipt($profile)) {
+            return $text;
+        }
+        $glyph = '(?![\s\x{200B}])\X';
+        return preg_replace('/((?:' . $glyph . '){' . $width . '})(?=' . $glyph . ')/u', '${1}' . "\u{200B}", $text) ?? $text;
+    }
+
     public function footer(array $p, array $d): string
     {
         $p += Stationery::DEFAULTS;
@@ -96,6 +105,7 @@ class Markup
     public function body(array $p, array $d): string
     {
         $p += Stationery::DEFAULTS;
+        $receipt = Paper::receipt($p);
         $text = fn(string $key) => $this->lines($this->tokens->expand($p[$key], $d));
         $theme = $p['theme'];
         $ink = $theme === 'mono' ? '#171717' : $p['accent'];
@@ -113,7 +123,7 @@ class Markup
             . 'table{border-collapse:collapse;font-family:' . $font . ';font-size:' . $size . 'pt}'
             . 'td,th{vertical-align:top} .muted{color:#51616A;font-size:85%}'
             . '.section{margin-top:5mm;margin-bottom:4mm}.tag{color:' . $ink . ';font-size:82%;font-weight:bold}'
-            . '.lines td,.lines th{padding:' . $padded . ' 1.8mm;' . $border . '}'
+            . '.lines td,.lines th{padding:' . $padded . ($receipt ? ' 0.9mm;' : ' 1.8mm;') . $border . '}'
             . '.lines th{background-color:' . $ink . ';color:' . $header . ';font-size:88%}'
             . '.summary td{padding:1.4mm 1.8mm}.box{padding:3mm;background-color:#F3F6F7}'
             . '.prose{margin-top:6mm;line-height:1.55}.amount{font-weight:bold;font-size:112%;border-top:0.35mm solid '
@@ -148,7 +158,8 @@ class Markup
             $parts['items'] .= '<div style="height:5mm"></div>' . $this->items($p, $d, $theme, $rows);
         }
         if ($p['show_totals'] && $d['totals'] && !in_array($p['type'], Schema::CATALOG, true)) {
-            $parts['totals'] .= '<div style="height:3mm"></div><table class="summary" width="57%" align="right" style="page-break-inside:avoid">';
+            $parts['totals'] .= '<div style="height:3mm"></div><table class="summary" width="' . ($receipt ? '100%' : '57%')
+                . '" align="right" style="page-break-inside:avoid">';
             foreach ($d['totals'] as $sum) {
                 $class = !empty($sum['strong']) ? ' class="amount"' : '';
                 $parts['totals'] .= '<tr><td' . $class . '>' . $this->escape($sum['label']) . '</td><td align="right"'
@@ -207,7 +218,7 @@ class Markup
         $headingColor = $solid ? $style['contrast'] : '#24343D';
         $muted = '<span style="font-size:85%;color:' . ($solid ? $headingColor : '#51616A') . '">';
         $edgeInk = $solid ? $headingColor : $ink;
-        $layout = $p['header_layout'] === 'theme' ? $p['theme'] : $p['header_layout'];
+        $layout = Paper::receipt($p) ? 'stacked' : ($p['header_layout'] === 'theme' ? $p['theme'] : $p['header_layout']);
         $reverse = in_array($layout, ['parcel', 'reverse'], true);
         $stacked = in_array($layout, ['atelier', 'stacked'], true);
         $logoAlign = $style[$p['logo_alignment']] ?? 'center';
@@ -301,6 +312,7 @@ class Markup
     private function details(array $p, array $d): string
     {
         $fields = [];
+        $receipt = Paper::receipt($p);
         foreach (['billing' => __('Bill to'), 'delivery' => __('Deliver to'), 'payment' => __('Payment'), 'shipping' => __('Shipping')] as $key => $label) {
             $value = in_array($key, ['billing', 'delivery'], true) && !isset($d['issuer'])
                 ? Dispatch::address($p, $d, $key) : ($d[$key] ?? '');
@@ -308,12 +320,15 @@ class Markup
                 $value .= "\n" . $d['tracking'];
             }
             if ($value !== '' && $p['show_' . $key]) {
-                $fields[] = '<td class="box" width="49%"><span class="tag">' . $this->escape((string)$label)
-                    . '</span><br>' . $this->lines($value) . '</td>';
+                $fields[] = '<td class="box" width="' . ($receipt ? '100%' : '49%') . '"><span class="tag">' . $this->escape((string)$label)
+                    . '</span><br>' . $this->lines($this->receiptWrap($value, $p, 25)) . '</td>';
             }
         }
         if (!$fields) {
             return '';
+        }
+        if ($receipt) {
+            return '<div style="height:5mm"></div><table width="100%"><tr>' . implode('</tr><tr>', $fields) . '</tr></table>';
         }
         $rows = '';
         foreach (array_chunk($fields, 2) as $row) {
@@ -384,12 +399,12 @@ class Markup
                     'check' => '[&nbsp;&nbsp;]', 'position' => (string)($i + 1),
                     'image' => $this->image($item['image'] ?? '', $p['type'] === 'product' ? 42 : 15),
                     'barcode' => Barcode::markup(Barcode::itemCode($p, $item), $p['sku_barcode'] ?? 'QR'),
-                    'name' => '<b>' . $this->escape($item['name']) . '</b>'
+                    'name' => '<b>' . $this->escape($this->receiptWrap($item['name'], $p, 12)) . '</b>'
                         . ($options !== '' ? '<br><span class="muted">' . $options . '</span>' : '') . $extra,
-                    'sku' => $this->escape($item['sku']) . (in_array('name', $columns, true) ? '' : $extra),
+                    'sku' => $this->escape($this->receiptWrap($item['sku'], $p, 12)) . (in_array('name', $columns, true) ? '' : $extra),
                     default => $this->escape((string)($item[$key] ?? ''))
                 };
-                $row[$key] = $key === 'name' ? $this->escape($item['name']) . $extra : $value;
+                $row[$key] = $key === 'name' ? $this->escape($this->receiptWrap($item['name'], $p, 12)) . $extra : $value;
                 $html .= '<td align="' . $align($key) . '">' . $value . '</td>';
             }
             $html .= '</tr>';

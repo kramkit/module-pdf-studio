@@ -109,6 +109,8 @@ try {
     $check(array_column($summary['checks'], 'status') === ['ready', 'ready', 'ready']
         && $summary['amounts'][4]['value'] === '27.60', 'invoice preflight agrees with the persisted balance');
     $xml = $service->export('xrechnung', $invoice, $profile);
+    $check($service->checkSize('xrechnung', $invoice) === strlen($xml),
+        'a check without output validates the full document without invoking issuance');
     $check(str_contains($xml, 'xrechnung_3.0') && str_contains($xml, 'TEST-PO')
         && str_contains($xml, '20260319') && str_contains($xml, 'Tea &amp; Café'), 'persisted buyer, lines and references');
     $check(str_contains($xml, 'DuePayableAmount>27.60<') && str_contains($xml, 'LineTotalAmount>18.00<')

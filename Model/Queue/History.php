@@ -44,6 +44,13 @@ class History
         return $this->journal->events($this->access->audit() ? null : $owner, $this->filters(), ($page - 1) * 25, $limit);
     }
 
+    public function mailFailures(): int
+    {
+        return $this->access->audit()
+            ? count($this->journal->events(null, ['channel' => 'email', 'status' => 'failed'], 0, 101))
+            : 0;
+    }
+
     public static function csv(array $rows): string
     {
         if (count($rows) > 5000) {

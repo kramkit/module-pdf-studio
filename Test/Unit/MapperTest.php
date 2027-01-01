@@ -87,6 +87,23 @@ final class MapperTest extends TestCase
         self::assertSame('12.01', $data['due']);
     }
 
+    public function testStoredUnitsAndZeroRateTreatmentApplyPerOrderItem(): void
+    {
+        $a = $this->item(1, '0', ['row_total' => '4.0000']);
+        $b = $this->item(2, '0', ['row_total' => '6.0000']);
+        $a->getOrderItem()->addData(['kkpdf_unit' => 'KGM', 'kkpdf_vat_category' => 'Z']);
+        $b->getOrderItem()->addData([
+            'kkpdf_unit' => 'HUR', 'kkpdf_vat_category' => 'E', 'kkpdf_vat_reason' => 'Exempt supply'
+        ]);
+        $invoice = $this->invoice([$a, $b], ['tax_amount' => null, 'grand_total' => '10.0000']);
+        $data = $this->mapper()->map($invoice, ['evidence' => '1']);
+        self::assertSame(['KGM', 'HUR'], array_column($data['lines'], 'unit'));
+        self::assertSame(['Z', 'E'], array_column($data['taxes'], 'category'));
+        $a->getOrderItem()->unsetData('kkpdf_unit');
+        $this->expectException(LocalizedException::class);
+        $this->mapper()->map($invoice, ['evidence' => '1']);
+    }
+
     public function testDynamicBundleUsesOnlyPricedChildAndExemptVatReason(): void
     {
         $parent = $this->item(1, null, ['name' => 'Bundle', 'row_total' => null]);

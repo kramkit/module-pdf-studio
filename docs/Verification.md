@@ -1,5 +1,36 @@
 # Verification scope
 
+## Version 1.0.0
+
+Local acceptance used isolated Magento Open Source installations. The table lists the PHP runtime used for the production build and tests. A production build here means dependency injection compilation, deployment of en_US static assets for Magento Backend and Luma, and execution in Magento production mode on a local server.
+
+| Magento Open Source | PHP | PHPUnit | Tests | Assertions |
+| --- | --- | --- | ---: | ---: |
+| 2.4.8-p5 | 8.4.18 | 10.5.67 | 244 | 1,333 |
+| 2.4.9 | 8.4.18 | 12.5.50 | 244 | 1,465 |
+| 2.4.9 | 8.5.3 | 12.5.50 | 244 | 1,465 |
+
+Both Magento versions were installed on fresh databases and upgraded separately from 0.6.0 using PHP 8.4.18. On each upgrade all twelve published profiles, twelve pending drafts and their routes were retained. The 2.4.8-p5 check used a local Composer package repository with KramKit Core and AI Assistant 0.1.1. The 2.4.9 check used an app/code installation with additional KramKit modules. The nine tables, encryption round trip, sample renders and recent successes of both cron jobs are checked with the strict readiness command. The print fixture also exercises a missing destination worker with the batch worker still active.
+
+- In Magento 2.4.9 Admin a changed sample title appeared in Live Preview. An exact invoice lookup rendered a private PDF, and Document Center recorded the record preview. Warehouse Picking loaded the selected store and source. In production mode a newly created invoice draft saved with the keyboard shortcut, retained its title across a reload and rendered that title in Live Preview.
+- Native Magento ACL checks covered separate editor, publisher, print and settings roles. The worker rejected missing grants, a revoked permission and a disabled account. The six optional field providers were tested with their corresponding modules installed, including protected checkout data, approval ordering, package counts and store isolation.
+- Authenticated HTTP requests for PDF, XRechnung, Factur-X and Factur-X XML returned identical bytes through REST and GraphQL. An unrelated customer and a guest were denied each format. The invoice sender and the asynchronous invoice handler each delivered a message to a local mail capture. Both attachments matched the archived PDF byte for byte.
+- The storefront order page offered all four enabled invoice downloads to the owner in production mode. The files matched the issued originals and responses were private and non-cacheable. Another customer, a signed-out visitor and malformed identifiers received HTTP 404.
+- A loopback IPP printer accepted the issued invoice without changing its bytes. This used an IPP test client. The agent fixture separately covered socket framing, queue restrictions, retry decisions, uncertain handoffs and restart after shutdown. PrintNode responses were simulated.
+
+### Additional coverage from the 1.0 development cycle
+
+- The six JavaScript suites exercised the editor, document model, presets, paper geometry, Canvas and pointer interactions. A browser harness with synthetic data checked the 25 thumbnails, full screen, collection selection, Canvas at 150%, text editing and live refresh of a five-page proof with 100 items. The Magento controller fixture verified the editor frame policy. Record lookup, Brand Kit publication conflicts and archive operations ran as separate Magento fixtures.
+- Rendered and parsed 300 collection and document combinations. Checked the dimensions of both thermal presets and downloaded PDF and ZPL from the stock action. The warehouse fixture covered source scope, allocation, shortages, scanning and absence of inventory writes. The socket fixture used the real agent with the CUPS subprocess replaced by a test double. No physical print was requested.
+- The catalog fixture opened linked contents through Magento's Zend PDF parser. Independent checks verified page destinations and decoded the three product links on a representative page after a Zend round trip. Native indexed price reads and bounded selection were checked independently.
+- The stress fixture processed 250 receipts in ten groups, checked the page counts, verified the archive and rolled back its sales data. The automatic print fixture verified deduplication, claims, failed retries and uncertain handoffs. Sales email checks used a transport that cannot deliver mail.
+- Customer service checks covered ownership, hidden orders, disabled formats, guest and cross-store denial and exact returned bytes. Guest HTTP requests to both API routes were denied. Issued originals survived design changes. The electronic archive fixture verified XML-first and PDF-first issue, conflicting payloads, private extraction, credit notes and confirmed purge.
+- KoSIT 1.6.3 with the 2026-08-31 XRechnung 3.0.2 rules and Mustangproject 2.27.0 checked synthetic invoices and credit notes. The extended invoice used multiple VAT rates, an explicit unit, buyer GLN, a billing period and an allocated payment. Its XRechnung XML, Factur-X XML and hybrid passed. A copy signed with pyHanko 0.38.3 and a temporary test identity retained the original byte prefix and passed the hybrid check.
+
+**Deployment limits.** These checks cover the stated Magento Open Source combinations and synthetic fixtures. Verify real ERP inputs, recipient rules, trusted signing credentials, external mail delivery, production themes, hardware, barcode readers and any live PrintNode or Peppol connection at the target store. No external delivery or physical printing was performed. The historical results below describe earlier releases.
+
+## Historical scope
+
 Release candidate 0.6.0 was exercised on isolated Magento Open Source 2.4.8-p5 and 2.4.9 installations with PHP 8.4.18, mPDF 8.3.2 and the QR adapter 1.2.2. The 2.4.9 developer installation was also tested with PHP 8.5.3. Composer dependencies are external to the module archive. The build does not certify other Magento releases, commerce editions, PHP combinations or invoice regulations.
 
 ## Repeatable checks
@@ -12,6 +43,16 @@ vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php --do-not-c
 node "$module/Test/Ui/model.test.js"
 node "$module/Test/Ui/canvas.test.js"
 node "$module/Test/Ui/recipes.test.js"
+node "$module/Test/Ui/thermal.test.js"
+python3 -B "$module/Test/Integration/agent.py"
+php "$module/Test/Integration/lookup.php"
+php "$module/Test/Integration/brands.php"
+php "$module/Test/Integration/warehouse.php"
+php "$module/Test/Integration/printing.php"
+php "$module/Test/Integration/roles.php"
+php "$module/Test/Integration/electronic-archive.php"
+php "$module/Test/Integration/evidence.php"
+php "$module/Test/Integration/collections.php" --all
 php "$module/Test/Integration/catalog.php"
 php "$module/Test/Integration/styles.php"
 php "$module/Test/Integration/mail.php"
@@ -27,6 +68,8 @@ bin/magento kramkit:pdf:check --store=default --published --readiness
 bin/magento setup:db:status
 ```
 
+For the optional integration suite, enable Request Quote, Gift Cards, EU VAT, Checkout Fields, Order Editor and Shipment Tracking on the disposable installation. Apply their schemas and run `php "$module/Test/Integration/ecosystem.php"`. The role and integration fixtures use temporary records inside rolled-back transactions.
+
 Replace `EXAMPLE-SKU` and `1` with a salable simple product and its store ID. Run the rendering command again for each active store code. Verify that the selected store has a configured frontend theme and complete static assets.
 
 The interactive editor test uses Node.js, jsdom 24 and jQuery 3.7. Install them outside the application. This fixture uses synthetic data and a simulated request so it cannot save a profile or contact the store.
@@ -35,8 +78,18 @@ The interactive editor test uses Node.js, jsdom 24 and jQuery 3.7. Install them 
 tools=$(mktemp -d)
 trap 'rm -rf -- "$tools"' EXIT
 npm install --prefix "$tools" --no-fund --no-audit --ignore-scripts jsdom@24 jquery@3.7.1
+NODE_PATH="$tools/node_modules" node "$module/Test/Ui/canvas-interactions.test.js"
 php "$module/Test/Integration/editor.php" | NODE_PATH="$tools/node_modules" node "$module/Test/Ui/editor.test.js"
 ~~~
+
+### Storefront and API regression checks
+
+Use two synthetic customers in a disposable store. Create a visible order with an invoice for the first customer and enable the relevant account formats for that store view. Turn on original preservation before the first download if comparing files.
+
+1. Sign in as the owner and open the order detail page. Download each enabled invoice format. Check the filename, media type and private, no-store cache policy.
+2. Open the same download URLs as the other customer and in a signed-out session. Both must receive a missing page without invoice bytes or a server error. Repeat with a malformed document ID.
+3. Request the same formats using the customer REST service and GraphQL mutation. Decode the responses and compare them with the issued originals. Check each request again without authorization, with the second customer and from a different store view.
+4. In the Admin editor, start a new invoice, edit the title, save a draft using the keyboard and reload. Check the draft title and sample proof. Choose a permitted invoice, check its proof, then switch back to the sample and verify that no record data remains on the page.
 
 ## Release checks in 0.6.0
 
@@ -121,4 +174,4 @@ bash app/code/KramKit/PdfStudio/Test/Integration/validate-invoices.sh
 6. Confirm encryption key recovery, authorized retention, invoice deletion and archive access before preserving originals. Restore a database and its matching keys in a private test environment.
 7. Test representative long documents and the largest expected batch on the deployment hardware. Review font coverage and all merchant-provided wording. Validate any statutory invoice requirements separately.
 
-Only the dedicated Factur-X output requests PDF/A-3b. Ordinary print files and merged batches are regular PDF documents. The module does not sign files, submit invoices, execute arbitrary templates or import third-party document formats.
+Only the dedicated Factur-X output requests PDF/A-3b. Ordinary print files and merged batches are regular PDF documents. The optional signing utility operates on a separate copy outside Magento. The module does not submit invoices, execute arbitrary templates or import third-party document formats.

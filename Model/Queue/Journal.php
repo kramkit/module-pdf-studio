@@ -41,7 +41,9 @@ class Journal
             $this->db->getConnection()->insert($this->db->getTableName('kramkit_pdf_event'), [
                 'owner_id' => (int)$job['owner_id'], 'job_id' => (int)($job['job_id'] ?? 0),
                 'kind' => $job['kind'], 'format' => $job['format'], 'total' => (int)$job['total'],
-                'channel' => $channel, 'status' => $status, 'bytes' => (int)($job['bytes'] ?? 0)
+                'channel' => $channel, 'status' => $status, 'bytes' => (int)($job['bytes'] ?? 0),
+                'record_id' => $job['record_id'] ?? null, 'store_id' => $job['store_id'] ?? null,
+                'profile_id' => $job['profile_id'] ?? null, 'profile_revision' => $job['profile_revision'] ?? null
             ]);
         } catch (\Throwable $e) {
             // A logging failure must never break the original sales notification.
@@ -57,7 +59,7 @@ class Journal
         if ($owner !== null) {
             $query->where('owner_id = ?', $owner);
         }
-        foreach (['kind', 'format', 'channel', 'status', 'job_id'] as $name) {
+        foreach (['kind', 'format', 'channel', 'status', 'job_id', 'event_id'] as $name) {
             if (isset($filters[$name]) && is_string($filters[$name]) && $filters[$name] !== '') {
                 $query->where($name . ' = ?', $filters[$name]);
             }
@@ -73,6 +75,9 @@ class Journal
 
     public function purge(): void
     {
+        $this->db->getConnection()->delete($this->db->getTableName('kramkit_pdf_print_destination_job'), [
+            'status IN (?)' => ['submitted', 'failed', 'cancelled', 'uncertain'], 'updated_at < ?' => $this->cutoff()
+        ]);
         $this->db->getConnection()->delete($this->db->getTableName('kramkit_pdf_event'), ['created_at < ?' => $this->cutoff()]);
     }
 

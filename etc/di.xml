@@ -1,5 +1,18 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Config\Model\Config\TypePool">
+        <arguments>
+            <argument name="sensitive" xsi:type="array">
+                <item name="kramkit_pdf/printing/printnode_key" xsi:type="string">1</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\PrintWork">
+        <arguments>
+            <argument name="worker" xsi:type="object">KramKit\PdfStudio\Model\Printing\Worker\Proxy</argument>
+        </arguments>
+    </type>
+    <preference for="KramKit\PdfStudio\Api\CustomerDocumentInterface" type="KramKit\PdfStudio\Model\Api\CustomerDocument"/>
     <type name="Magento\Sales\Model\Order\Pdf\Invoice">
         <plugin name="kramkit_pdf_invoice" type="KramKit\PdfStudio\Plugin\NativePdf"/>
     </type>
@@ -30,6 +43,10 @@
     <type name="Magento\Framework\Console\CommandListInterface">
         <arguments>
             <argument name="commands" xsi:type="array">
+                <item name="kramkit_pdf_print_work" xsi:type="object">KramKit\PdfStudio\Console\Command\PrintWork</item>
+                <item name="kramkit_pdf_print_status" xsi:type="object">KramKit\PdfStudio\Console\Command\PrintStatus</item>
+                <item name="kramkit_pdf_catalog_generate" xsi:type="object">KramKit\PdfStudio\Console\Command\CatalogGenerate</item>
+                <item name="kramkit_pdf_electronic_export" xsi:type="object">KramKit\PdfStudio\Console\Command\ElectronicExport</item>
                 <item name="kramkit_pdf_invoice" xsi:type="object">KramKit\PdfStudio\Console\Command\Invoice</item>
                 <item name="kramkit_pdf_archive_export" xsi:type="object">KramKit\PdfStudio\Console\Command\ArchiveExport</item>
                 <item name="kramkit_pdf_archive_purge" xsi:type="object">KramKit\PdfStudio\Console\Command\ArchivePurge</item>
@@ -69,13 +86,15 @@
     <type name="KramKit\PdfStudio\Plugin\ExportLog">
         <arguments>
             <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+            <argument name="context" xsi:type="object">KramKit\PdfStudio\Model\Queue\RenderContext</argument>
         </arguments>
     </type>
     <type name="KramKit\PdfStudio\Model\Documents">
         <plugin name="kramkit_pdf_document_history" type="KramKit\PdfStudio\Plugin\ExportLog"/>
     </type>
     <type name="KramKit\PdfStudio\Model\Invoice\Service">
-        <plugin name="kramkit_pdf_electronic_history" type="KramKit\PdfStudio\Plugin\ExportLog"/>
+        <plugin name="kramkit_pdf_electronic_history" type="KramKit\PdfStudio\Plugin\ExportLog" sortOrder="10"/>
+        <plugin name="kramkit_pdf_electronic_original" type="KramKit\PdfStudio\Plugin\ElectronicOriginal" sortOrder="20"/>
     </type>
     <type name="KramKit\PdfStudio\Model\Data\SalesData">
         <arguments>
@@ -86,6 +105,21 @@
     <type name="KramKit\PdfStudio\Model\Data\Totals">
         <arguments>
             <argument name="taxManagement" xsi:type="object">Magento\Tax\Api\OrderTaxManagementInterface</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\CatalogGenerate">
+        <arguments>
+            <argument name="documents" xsi:type="object">KramKit\PdfStudio\Model\Documents\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Console\Command\ElectronicExport">
+        <arguments>
+            <argument name="archive" xsi:type="object">KramKit\PdfStudio\Model\Archive\ElectronicOriginals\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\PdfStudio\Model\Data\Connections">
+        <arguments>
+            <argument name="ecosystem" xsi:type="object">KramKit\PdfStudio\Model\Data\Ecosystem</argument>
         </arguments>
     </type>
 </config>

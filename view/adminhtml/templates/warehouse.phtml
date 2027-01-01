@@ -1,0 +1,75 @@
+<?php
+/** @var \KramKit\PdfStudio\Block\Adminhtml\Warehouse $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<div class="kkwarehouse" data-mage-init="<?= $escaper->escapeHtmlAttr($block->initializer()) ?>">
+    <section>
+        <h2><?= $escaper->escapeHtml(__('Prepare a pick run')) ?></h2>
+        <p><?= $escaper->escapeHtml(__('Build a pick list from the selected warehouse’s stock and the quantities Magento still needs to ship. Packing scans verify this plan. Create shipments in Magento when packing is complete.')) ?></p>
+        <form data-plan class="kkwarehouse-form">
+            <label>
+                <?= $escaper->escapeHtml(__('Store view')) ?>
+                <select name="store_id" required>
+                    <option value=""><?= $escaper->escapeHtml(__('Choose a store view')) ?></option>
+                    <?php foreach ($block->stores() as $id => $name): ?>
+                        <option value="<?= (int)$id ?>"><?= $escaper->escapeHtml($name) ?></option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <label>
+                <?= $escaper->escapeHtml(__('Warehouse')) ?>
+                <select name="source" disabled required></select>
+            </label>
+            <label class="kkwarehouse-wide">
+                <?= $escaper->escapeHtml(__('Order numbers')) ?>
+                <textarea name="numbers" required rows="4" maxlength="8191" aria-describedby="kkwarehouse-numbers"></textarea>
+                <small id="kkwarehouse-numbers"><?= $escaper->escapeHtml(__('Enter up to 25 exact order numbers, one per line.')) ?></small>
+            </label>
+            <label><?= $escaper->escapeHtml(__('Zone attribute')) ?><select name="zone" data-location disabled></select></label>
+            <label><?= $escaper->escapeHtml(__('Aisle attribute')) ?><select name="aisle" data-location disabled></select></label>
+            <label><?= $escaper->escapeHtml(__('Bin attribute')) ?><select name="bin" data-location disabled></select></label>
+            <label><?= $escaper->escapeHtml(__('Barcode attribute')) ?><select name="barcode" data-location disabled></select></label>
+            <div class="kkwarehouse-wide">
+                <button type="submit" class="action-primary" disabled><?= $escaper->escapeHtml(__('Build pick list')) ?></button>
+            </div>
+        </form>
+        <p role="status" data-plan-status></p>
+    </section>
+    <section data-result hidden>
+        <div class="kkwarehouse-result-header">
+            <div>
+                <h2><?= $escaper->escapeHtml(__('Combined pick list')) ?></h2>
+                <p data-summary></p>
+            </div>
+            <button type="button" data-print><?= $escaper->escapeHtml(__('Open pick list PDF')) ?></button>
+        </div>
+        <p data-warning role="status"></p>
+        <div class="kkwarehouse-table">
+            <table class="data-grid">
+                <thead><tr>
+                    <th scope="col"><?= $escaper->escapeHtml(__('SKU')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Needed')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('On hand')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Pick')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Shortage')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Order allocations')) ?></th>
+                </tr></thead>
+                <tbody data-picks></tbody>
+            </table>
+        </div>
+        <h2><?= $escaper->escapeHtml(__('Verify packing')) ?></h2>
+        <form data-scan class="kkwarehouse-form">
+            <label><?= $escaper->escapeHtml(__('Order to pack')) ?><select name="order" required></select></label>
+            <label>
+                <?= $escaper->escapeHtml(__('Scan SKU or barcode')) ?>
+                <input name="code" type="text" maxlength="256" autocomplete="off" required>
+            </label>
+            <label>
+                <?= $escaper->escapeHtml(__('Scan quantity')) ?>
+                <input name="quantity" type="number" min="0.0001" step="0.0001" value="1" required>
+            </label>
+            <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Verify scan')) ?></button>
+        </form>
+        <p role="status" data-scan-status></p>
+    </section>
+</div>
