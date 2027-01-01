@@ -1,5 +1,7 @@
 # KramKit PDF Studio
 
+> [Guided demo](https://kramkit.com/extensions/pdf-studio/#demo) · [Screenshots](https://kramkit.com/extensions/pdf-studio/#extension-screenshots-title) · [Installation](https://kramkit.com/extensions/pdf-studio/#installation) · [Check compatibility](https://kramkit.com/tools/compatibility/) · [Request a free assessment](https://kramkit.com/assessment/?service=install&module=pdf-studio)
+
 A Magento 2 module for designing, routing, printing and delivering sales and catalog documents. Build conditional layouts, check routing and issue local PDF, Factur-X and XRechnung exports from versioned profiles. It starts with every delivery channel off.
 
 ## Studio 1.0.0
