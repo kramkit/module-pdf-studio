@@ -5,6 +5,7 @@ namespace KramKit\PdfStudio\Block\Adminhtml;
 
 use KramKit\PdfStudio\Model\Data\Fields;
 use KramKit\PdfStudio\Model\Layout\Barcode;
+use KramKit\PdfStudio\Model\Layout\Collections;
 use KramKit\PdfStudio\Model\Layout\Labels;
 use KramKit\PdfStudio\Model\Layout\Sample;
 use KramKit\PdfStudio\Model\Profile\Repository;
@@ -22,6 +23,7 @@ class Studio extends Template
         private Settings $settings,
         private CollectionFactory $groups,
         private Fields $fields,
+        private \Magento\Framework\Module\Manager $modules,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -42,6 +44,10 @@ class Studio extends Template
             $defaults[$type] = $this->schema->defaults($type);
         }
         $translate = static fn(string $text) => (string)__($text);
+        $collections = Collections::all();
+        foreach (array_keys($collections) as $slug) {
+            $collections[$slug]['image'] = $this->getViewFileUrl('KramKit_PdfStudio::images/collections/' . $slug . '.webp');
+        }
         $profiles = $this->repository->all();
         foreach ($profiles as &$profile) {
             if ($profile['config']['background_pdf'] !== '' || $profile['config']['insert_pdf'] !== '') {
@@ -53,12 +59,19 @@ class Studio extends Template
         unset($profile);
         return json_encode([
             'profiles' => $profiles,
+            'collections' => $collections,
             'profilesFirst' => $this->settings->startsWithProfiles(),
             'samples' => $samples,
             'catalog' => $this->fields->catalog(),
             'barcodes' => array_map($translate, Barcode::TYPES),
             'labelTypes' => Labels::TYPES,
             'fonts' => \KramKit\PdfStudio\Model\Layout\Typeface::choices(),
+            'peppol' => $this->modules->isEnabled('KramKit_Peppol') ? [
+                'preview' => $this->_authorization->isAllowed('KramKit_Peppol::preview')
+                    ? $this->getUrl('kramkit_peppol/document/download') : '',
+                'queue' => $this->_authorization->isAllowed('KramKit_Peppol::queue')
+                    ? $this->getUrl('kramkit_peppol/queue/index') : ''
+            ] : null,
             'canInvoice' => $this->_authorization->isAllowed('KramKit_PdfStudio::invoice'),
             'defaults' => $defaults,
             'types' => array_map($translate, Schema::TYPES),
@@ -69,8 +82,11 @@ class Studio extends Template
             'urls' => [
                 'jobs' => $this->_authorization->isAllowed('KramKit_PdfStudio::jobs')
                     ? $this->getUrl('kkpdf/jobs/index') : '',
+                'brands' => $this->getUrl('kkpdf/studio/brands'),
                 'save' => $this->getUrl('kkpdf/studio/save'),
                 'preview' => $this->getUrl('kkpdf/studio/preview'),
+                'lookup' => $this->_authorization->isAllowed('KramKit_PdfStudio::print')
+                    ? $this->getUrl('kkpdf/studio/lookup') : '',
                 'history' => $this->getUrl('kkpdf/studio/history'),
                 'settings' => $this->getUrl('adminhtml/system_config/edit', ['section' => 'kramkit_pdf'])
             ],

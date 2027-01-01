@@ -13,19 +13,22 @@ define([
     'KramKit_PdfStudio/js/recipes',
     'KramKit_PdfStudio/js/brochure',
     'KramKit_PdfStudio/js/proof',
-], function ($, $t, model, drawPaper, stationery, canvas, fieldsEditor, labelsEditor, layouts, dispatch, inserts, recipes, brochure, proof) {
+    'KramKit_PdfStudio/js/records',
+    'KramKit_PdfStudio/js/brands',
+], function ($, $t, model, drawPaper, stationery, canvas, fieldsEditor, labelsEditor, layouts, dispatch, inserts, recipes, brochure, proof, records, brands) {
     'use strict';
 
     return function (data, element) {
         var root = $(element).empty().removeAttr('aria-busy');
-        var current = null, config, history, saved;
+        var current = null, config, history, saved, canvasSession, saveTimer, saving = false;
+        var pendingRoute, pendingInvoice, pendingRevision, previewVersion = 0;
         var active = data.profilesFirst ? 'profiles' : 'design';
         var selected = 'identity', busy = false, previewBusy = false, showHidden = false;
         var types = data.types, themes = data.themes, columns = data.columns;
         var catalogTypes = ['product', 'catalog'];
         var noMoney = ['gift', 'packing', 'pick', 'return', 'shipment', 'terms'];
         var tabs = {
-            design: 'Design', stationery: 'Stationery', canvas: 'Canvas', content: 'Content',
+            design: 'Design', collections: 'Collections', brands: 'Brand Kits', stationery: 'Stationery', canvas: 'Canvas', content: 'Content',
             fields: 'Data & tax', labels: 'Labels', source: 'HTML / CSS', routing: 'Routing', profiles: 'Profiles',
         };
         var previewPage = 'first';
@@ -105,6 +108,16 @@ define([
             return !model.equal(config, saved);
         }
 
+        function inlineFields() {
+            return root.find('.kkpdf-inline, .kkpdf-canvas-inline-text');
+        }
+
+        function cancelRevision() {
+            var xhr = pendingRevision;
+            pendingRevision = null;
+            if (xhr) { xhr.abort(); }
+        }
+
         function state() {
             var label = current
                 ? $t('Saved revision %1').replace('%1', current.revision) +
@@ -115,10 +128,20 @@ define([
             status.text(label + (dirty() ? ' · ' + $t('Unsaved changes') : ''));
             undo.prop('disabled', busy || !history.canUndo());
             redo.prop('disabled', busy || !history.canRedo());
-            saveDraft.prop('disabled', busy);
-            publish.prop('disabled', busy || !data.canPublish);
-            unpublish.prop('disabled', busy || !data.canPublish || !current || !current.published);
-            picker.prop('disabled', busy);
+            saveDraft.prop('disabled', busy || saving);
+            clearTimeout(saveTimer);
+            if (automatic.prop('checked') && !busy && !saving && dirty()) {
+                saveTimer = setTimeout(autosave, 5000);
+            }
+            publish.prop('disabled', busy || saving || !data.canPublish);
+            unpublish.prop('disabled', busy || saving || !data.canPublish || !current || !current.published);
+            picker.prop('disabled', busy || saving);
+        }
+
+        function lockEditor(locked) {
+            busy = locked;
+            pane.add(tablist).attr('inert', locked ? '' : null);
+            state();
         }
 
         function changed(change, rerender, group) {
@@ -131,8 +154,7 @@ define([
             config = history.value();
             message('');
             validation.empty();
-            routeResult.empty();
-            invoiceReview.empty();
+            clearPreviewResults();
             rerender ? render() : updatePreview();
             state();
         }
@@ -145,8 +167,7 @@ define([
             config = history[direction]();
             message('');
             validation.empty();
-            routeResult.empty();
-            invoiceReview.empty();
+            clearPreviewResults();
             clampSelection();
             render();
             state();
@@ -163,6 +184,14 @@ define([
             heading.append(el('a', $t('Print jobs & history'), 'kkpdf-jobs-link').attr('href', data.urls.jobs));
         }
         var actions = el('div', '', 'kkpdf-actions').appendTo(hero);
+        var expand = button('Full screen', function () {
+            var expanded = !root.hasClass('kkpdf-expanded');
+            root.toggleClass('kkpdf-expanded', expanded);
+            expand.attr('aria-pressed', String(expanded)).text(expanded ? $t('Exit full screen') : $t('Full screen'));
+            root.scrollTop(0);
+        }, 'kkpdf-quiet').attr('aria-pressed', 'false').appendTo(actions);
+        var automatic = $('<input type="checkbox">').on('change', state);
+        el('label', '', 'kkpdf-autosave').append(automatic, $t('Auto-save drafts')).appendTo(actions);
         var undo = button('Undo', function () { step('undo'); }, 'kkpdf-quiet')
             .attr({ 'data-focus': 'undo', 'aria-keyshortcuts': 'Control+Z Meta+Z' }).appendTo(actions);
         var redo = button('Redo', function () { step('redo'); }, 'kkpdf-quiet')
@@ -178,7 +207,7 @@ define([
         profileBar.append(el('label', $t('Document profile')).attr('for', 'kkpdf-profile'));
         var picker = $('<select>').attr('id', 'kkpdf-profile').appendTo(profileBar);
         var tablist = el('div', '', 'kkpdf-tabs').attr({ role: 'tablist', 'aria-label': $t('Editor workspaces') })
-            .appendTo(editor);
+            .attr('aria-orientation', 'vertical').prependTo(workspace);
         var quick = el('div', '', 'kkpdf-quick').appendTo(editor);
         var pane = el('div', '', 'kkpdf-pane').attr({ role: 'tabpanel', id: 'kkpdf-pane', tabindex: 0 })
             .appendTo(editor);
@@ -191,6 +220,7 @@ define([
             var keys = Object.keys(tabs).filter(allowedTab);
             var i = keys.indexOf(this.dataset.tab);
             var next = { ArrowLeft: (i + keys.length - 1) % keys.length, ArrowRight: (i + 1) % keys.length,
+                ArrowUp: (i + keys.length - 1) % keys.length, ArrowDown: (i + 1) % keys.length,
                 Home: 0, End: keys.length - 1 }[event.key];
             if (next != null) {
                 event.preventDefault();
@@ -241,6 +271,30 @@ define([
         ].forEach(function (format) {
             button(format[1], function () { openDocument(format[0]); }).appendTo(invoiceButtons);
         });
+        var peppol = el('div', '', 'kkpdf-actions').appendTo(invoiceBody);
+        if (data.peppol && data.canInvoice) {
+            if (data.peppol.preview) {
+                button('Preview Peppol UBL', function () {
+                    var id = readEntity();
+                    if (!id) { return; }
+                    var post = $('<form method="post">').attr('action', data.peppol.preview).appendTo(root);
+                    $.each({kind: config.type, entity_id: id, operation: 'preview', form_key: window.FORM_KEY || data.formKey},
+                        function (key, value) { $('<input type="hidden">').attr('name', key).val(value).appendTo(post); });
+                    post[0].submit();
+                    post.remove();
+                }).appendTo(peppol);
+            }
+            if (data.peppol.queue) {
+                button('Review Peppol status', function () {
+                    var id = readEntity();
+                    if (!id) { return; }
+                    var url = new URL(data.peppol.queue, window.location.href);
+                    url.searchParams.set('kind', config.type);
+                    url.searchParams.set('source_id', id);
+                    window.open(url.href, '_blank', 'noopener,noreferrer');
+                }).appendTo(peppol);
+            }
+        }
         var invoiceReview = el('div', '', 'kkpdf-review').attr('role', 'status').appendTo(invoiceBody);
         invoiceBody.append(el('p', $t('Factur-X locks the seller identity, required buyer and payment details, tax columns, and totals to the embedded XML. The watermark appears as footer text. Custom source, canvas layers, detachable labels, backgrounds and inserts are excluded from the hybrid document.')));
         invoiceBody.append(el('a', $t('E-invoice settings')).attr('href', data.urls.settings));
@@ -248,20 +302,81 @@ define([
         preview.append(el('p', $t('The page below uses sample data. Open PDF to verify the rendered document.'),
             'kkpdf-preview-note').insertBefore(sheet.parent()));
 
-        var sampleButton = el('button', $t('Render here'), 'kkpdf-quiet').attr('type', 'button').insertAfter(source);
+        var sampleButton = el('button', $t('Render here'), 'kkpdf-render').attr('type', 'button').insertAfter(source);
         var sampleStatus = el('p', '', 'kkpdf-route-result').attr('role', 'status').insertAfter(exportResult);
+        var recordTools = records({
+            source: source, id: entityId, controls: previewControls, lookup: data.urls.lookup, preview: data.urls.preview,
+            request: request, error: errorText, profile: function () { return config; },
+            update: function () { updateProof(); }, validate: function () { return validate('preview'); },
+        });
         var updateProof = proof(preview, sampleButton, sampleStatus, {
-            url: data.urls.preview, formKey: data.formKey,
-            available: function () { return source.val() === 'sample' && !workspace.hasClass('kkpdf-wide'); },
+            url: data.urls.preview, formKey: data.formKey, context: recordTools.context,
             profile: function () { return config; },
-            validate: function () { return validate('preview'); },
+            validate: function () { return !!recordTools.context() && validate('preview'); },
+            valid: function () { return validate('preview', false); },
+            visibility: function (visible) {
+                workspace.toggleClass('kkpdf-proof-open', visible);
+                preview.toggle(visible || !workspace.hasClass('kkpdf-wide'));
+            },
+        });
+
+        var heldSection;
+        sheet.on('dragstart', '[data-region]', function (event) {
+            heldSection = Number(this.dataset.region);
+            event.originalEvent.dataTransfer.setData('text/plain', String(heldSection));
+        }).on('dragover', '[data-region]', function (event) {
+            if (heldSection === undefined) { return; }
+            event.preventDefault();
+            $(this).addClass('is-target');
+        }).on('dragleave', '[data-region]', function () {
+            $(this).removeClass('is-target');
+        }).on('drop', '[data-region]', function (event) {
+            if (heldSection === undefined) { return; }
+            event.preventDefault();
+            var from = heldSection, to = Number(this.dataset.region);
+            heldSection = undefined;
+            $(this).removeClass('is-target');
+            if (from === to) { return; }
+            selected = to;
+            changed(function (next) { model.move(next.sections, from, to); }, true);
+        }).on('dragend', function () {
+            heldSection = undefined;
+            sheet.find('.is-target').removeClass('is-target');
+        });
+        sheet.on('dblclick', '[data-region]', function (event) {
+            var index = Number(this.dataset.region), section = config.sections[index];
+            var field = ['intro', 'body'].indexOf(section.kind) >= 0 ? section.kind : '';
+            if (busy || !field && !model.isCustom(section) || section.kind === 'divider' || $(event.target).is('textarea')) { return; }
+            var key = field || ($(event.target).is('strong') ? 'heading' : 'text');
+            var old = field ? config[key] : section[key], cancelled = false;
+            var input = $('<textarea class="kkpdf-inline">').attr({'aria-label': $t('Edit text'), maxlength: limits[key]})
+                .prop('defaultValue', old).on('keydown', function (e) {
+                    if (e.originalEvent && e.originalEvent.isComposing) { return; }
+                    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cancelled = e.key === 'Escape';
+                        this.blur();
+                    } else if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) {
+                        e.stopPropagation();
+                    }
+                }).one('blur', function () {
+                    var value = this.value;
+                    if (cancelled || value === old) { updatePreview(); return; }
+                    selected = index;
+                    changed(function (next) { (field ? next : next.sections[index])[key] = value; }, true);
+                });
+            $(this).empty().attr('draggable', 'false').append(input);
+            input.trigger('focus').trigger('select');
         });
 
         function setPreviewSource() {
+            recordTools.refresh();
             updateProof();
             var record = source.val() === 'record';
             var credit = config.type === 'creditmemo';
             entityId.toggle(record);
+            peppol.toggle(record && !!data.peppol && data.canInvoice);
             routeButton.toggle(record);
             invoiceButtons.find('button').prop('disabled', previewBusy || (record && !data.canInvoice));
             invoiceSummary.text(credit ? $t('Electronic credit memo previews') : $t('E-invoice previews'));
@@ -277,16 +392,25 @@ define([
         }
 
         source.on('change', function () {
+            clearPreviewResults();
             setPreviewSource();
-            routeResult.empty();
-            invoiceReview.empty();
-            exportResult.empty();
         });
         entityId.on('input', function () {
+            clearPreviewResults();
+            setPreviewSource();
+        });
+
+        function clearPreviewResults() {
+            previewVersion++;
+            var route = pendingRoute, invoice = pendingInvoice;
+            pendingRoute = pendingInvoice = null;
+            if (route) { route.abort(); }
+            if (invoice) { previewBusy = false; invoice.abort(); }
+            routeButton.prop('disabled', false);
             routeResult.empty();
             invoiceReview.empty();
             exportResult.empty();
-        });
+        }
 
         function request(url, values) {
             return $.ajax({
@@ -311,6 +435,11 @@ define([
         }
 
         function load(profile, next, unsaved) {
+            cancelRevision();
+            updateProof.close();
+            recordTools.reset();
+            clearPreviewResults();
+            canvasSession = {};
             current = profile;
             history = model.history(next || (current ? current.config : data.defaults.order));
             config = history.value();
@@ -319,9 +448,6 @@ define([
             previewPage = 'first';
             source.val('sample');
             entityId.val('');
-            routeResult.empty();
-            invoiceReview.empty();
-            exportResult.empty();
             validation.empty();
             message('');
             invoiceActions.prop('open', false);
@@ -331,6 +457,7 @@ define([
         }
 
         picker.on('change', function () {
+            if (busy || saving) { refreshPicker(); return; }
             if (dirty() && !window.confirm($t('Discard unsaved changes?'))) {
                 refreshPicker();
                 return;
@@ -341,9 +468,8 @@ define([
                 load(profile);
                 return;
             }
-            busy = true;
-            state();
-            pane.attr('inert', '');
+            cancelRevision();
+            lockEditor(true);
             request(data.urls.history, {id: profile.id, revision: profile.revision}).done(function (result) {
                 profile.config = result.config;
                 profile.loadRevision = false;
@@ -352,9 +478,7 @@ define([
                 refreshPicker();
                 message(errorText(xhr, 'The revision could not be loaded.'), true);
             }).always(function () {
-                busy = false;
-                pane.removeAttr('inert');
-                state();
+                lockEditor(false);
             });
         });
 
@@ -373,21 +497,22 @@ define([
 
         function inspect() {
             var id = readEntity();
-            if (id === null || !validate('preview')) {
+            if (!id || pendingRoute || !validate('preview')) {
                 return;
             }
-            var token = config;
             routeButton.prop('disabled', true);
-            request(data.urls.preview, {
+            var xhr = pendingRoute = request(data.urls.preview, {
                 config: JSON.stringify(config), id: current ? current.id : 0, entity_id: id, inspect: 1,
-            }).done(function (response) {
-                if (token === config && source.val() === 'record' && id === entityId.val()) {
-                    routeResult.text(response.message || response.error);
-                }
-            }).fail(function (xhr) {
-                routeResult.text(errorText(xhr, 'Could not check the record.'));
+            });
+            xhr.done(function (response) {
+                if (pendingRoute === xhr) { routeResult.text(response.message || response.error); }
+            }).fail(function (result) {
+                if (pendingRoute === xhr) { routeResult.text(errorText(result, 'Could not check the record.')); }
             }).always(function () {
-                routeButton.prop('disabled', false);
+                if (pendingRoute === xhr) {
+                    pendingRoute = null;
+                    routeButton.prop('disabled', false);
+                }
             });
         }
 
@@ -399,19 +524,15 @@ define([
             if (id === null) {
                 return;
             }
-            var snapshot = config;
-            function unchanged() {
-                return snapshot === config && (id ? source.val() === 'record' && id === entityId.val()
-                    : source.val() === 'sample');
-            }
             previewBusy = true;
             setPreviewSource();
             invoiceReview.text(config.type === 'creditmemo'
                 ? $t('Checking credit memo fields and amounts…') : $t('Checking invoice fields and amounts…'));
-            request(data.urls.preview, {
+            var xhr = pendingInvoice = request(data.urls.preview, {
                 config: JSON.stringify(config), entity_id: id, format: 'preflight',
-            }).done(function (result) {
-                if (!unchanged()) {
+            });
+            xhr.done(function (result) {
+                if (pendingInvoice !== xhr) {
                     return;
                 }
                 invoiceReview.empty().append(el('strong', $t('Reconciled amounts') + ' · ' + result.currency));
@@ -428,13 +549,16 @@ define([
                     invoiceReview.append(el('div', result.warning, 'kkpdf-review-warning'));
                 }
                 invoiceReview.append(el('small', $t('Local data check only. Verify the generated files with your recipient’s validator.')));
-            }).fail(function (xhr) {
-                if (unchanged()) {
-                    invoiceReview.text(errorText(xhr, 'Could not check the record.'));
+            }).fail(function (result) {
+                if (pendingInvoice === xhr) {
+                    invoiceReview.text(errorText(result, 'Could not check the record.'));
                 }
             }).always(function () {
-                previewBusy = false;
-                setPreviewSource();
+                if (pendingInvoice === xhr) {
+                    pendingInvoice = null;
+                    previewBusy = false;
+                    setPreviewSource();
+                }
             });
         }
 
@@ -459,9 +583,14 @@ define([
             pdfButton.prop('disabled', true);
             setPreviewSource();
             exportResult.text($t('Generating preview…'));
+            var version = previewVersion;
+            function showResult(text) {
+                if (previewVersion === version) { exportResult.text(text); }
+            }
             var xhr = new XMLHttpRequest();
             xhr.open('POST', data.urls.preview);
             xhr.responseType = 'blob';
+            xhr.timeout = 45000;
             xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
             function done() {
                 previewBusy = false;
@@ -472,7 +601,7 @@ define([
                 if (tab) {
                     tab.close();
                 }
-                exportResult.text($t('Could not generate the preview.'));
+                showResult($t('Could not generate the preview.'));
                 done();
             }
             xhr.onload = function () {
@@ -490,7 +619,7 @@ define([
                         tab.location.href = url;
                     }
                     setTimeout(function () { URL.revokeObjectURL(url); }, 300000);
-                    exportResult.text(download ? $t('XML preview downloaded.') : $t('PDF preview opened.'));
+                    showResult(download ? $t('XML preview downloaded.') : $t('PDF preview opened.'));
                     done();
                 } else {
                     failed();
@@ -499,7 +628,7 @@ define([
                             try {
                                 var response = JSON.parse(value);
                                 if (response.error) {
-                                    exportResult.text(response.error);
+                                    showResult(response.error);
                                 }
                             } catch (ignore) {
                                 // Keep the preview error already displayed above.
@@ -508,27 +637,68 @@ define([
                     }
                 }
             };
-            xhr.onerror = failed;
+            xhr.onerror = xhr.ontimeout = failed;
             xhr.send($.param({
                 form_key: window.FORM_KEY || data.formKey,
                 config: JSON.stringify(config), entity_id: entity, format: format,
+                scenario: format === 'pdf' ? recordTools.scenario() : '',
             }));
         }
 
+        // A draft write can finish while the operator keeps editing. Preserve newer local edits.
+        function autosave() {
+            if (busy || saving || !automatic.prop('checked') || !dirty() || issues('draft').length) { return; }
+            var session = canvasSession, snapshot = config;
+            saving = true;
+            state();
+            request(data.urls.save, {
+                id: current ? current.id : 0, revision: current ? current.revision : 0,
+                config: JSON.stringify(snapshot), mode: 'draft',
+            }).done(function (response) {
+                var profile = response.profile;
+                if (!profile) {
+                    if (session === canvasSession) {
+                        automatic.prop('checked', false);
+                        message(response.error || $t('Auto-save paused. Save the draft manually.'), true);
+                    }
+                    return;
+                }
+                data.profiles = data.profiles.filter(function (p) { return p.id !== profile.id; });
+                data.profiles.unshift(profile);
+                if (session === canvasSession) {
+                    current = profile;
+                    saved = model.copy(snapshot);
+                    message($t('Draft saved automatically.'));
+                }
+                refreshPicker();
+            }).fail(function (xhr) {
+                if (session === canvasSession) {
+                    automatic.prop('checked', false);
+                    message(errorText(xhr, 'Auto-save paused. Save the draft manually.'), true);
+                }
+            }).always(function () {
+                saving = false;
+                state();
+            });
+        }
+
         function save(mode) {
-            if (busy || (mode !== 'draft' && !data.canPublish) || !validate(mode)) {
+            if (busy || saving || (mode !== 'draft' && !data.canPublish)) {
                 return;
             }
-            busy = true;
-            pane.attr('inert', '');
+            inlineFields().filter(':focus').trigger('blur');
+            if (!validate(mode)) {
+                return;
+            }
+            cancelRevision();
+            lockEditor(true);
             message('');
-            state();
             request(data.urls.save, {
                 id: current ? current.id : 0, revision: current ? current.revision : 0,
                 config: JSON.stringify(config), mode: mode,
             }).done(function (response) {
-                if (response.error) {
-                    message(response.error, true);
+                if (!response.profile) {
+                    message(response.error || $t('The profile could not be saved.'), true);
                     return;
                 }
                 current = response.profile;
@@ -541,6 +711,7 @@ define([
                 });
                 config = history.value();
                 saved = model.copy(config);
+                clearPreviewResults();
                 refreshPicker();
                 render();
                 message(mode === 'publish' ? $t('Profile published.')
@@ -548,9 +719,7 @@ define([
             }).fail(function (xhr) {
                 message(errorText(xhr, 'The profile could not be saved.'), true);
             }).always(function () {
-                busy = false;
-                pane.removeAttr('inert');
-                state();
+                lockEditor(false);
             });
         }
 
@@ -608,6 +777,13 @@ define([
                         $.extend(next, model.changeType(next, data.defaults[value], data.defaults[next.type]));
                     } else {
                         (section ? next.sections[index] : next)[key] = value;
+                        var receipt = key === 'paper' && model.receipts[value];
+                        if (receipt) {
+                            next.orientation = 'P';
+                            next.margin = Math.min(Number(next.margin) || receipt.margin, receipt.margin);
+                            next.size = Math.min(Number(next.size) || receipt.font, receipt.font);
+                            next.duplex = false;
+                        }
                     }
                 }, type || ['paper', 'condition', 'sort', 'running_header', 'item_code_source'].indexOf(key) >= 0, values ? null : id);
             }).on('blur', function () {
@@ -633,6 +809,34 @@ define([
                 .appendTo(container);
         }
 
+        var family = '', releaseBrands;
+        function renderCollections() {
+            var panel = card('Design collections', 'Choose a look for this document. Invoice thumbnails show the typography and page layout. Your content and routing stay in place.');
+            var groups = {'': $t('All collections')};
+            $.each(data.collections, function (slug, entry) { groups[entry.family] = entry.family; });
+            var filter = options(groups).attr('aria-label', $t('Collection family')).val(family).appendTo(panel);
+            var gallery = el('div', '', 'kkpdf-collections').appendTo(panel);
+            function populate() {
+                family = filter.val();
+                gallery.empty();
+                $.each(data.collections, function (slug, entry) {
+                    if (family && family !== entry.family) { return; }
+                    var match = Object.keys(entry.settings).every(function (key) {
+                        return String(config[key]) === String(entry.settings[key]);
+                    });
+                    var item = button('', function () {
+                        changed(function (next) { $.extend(next, entry.settings); }, true);
+                        message($t('Collection applied. Check the paper size and artwork before publishing.'));
+                    }).attr({'data-focus': 'collection-' + slug, 'aria-pressed': String(match)});
+                    item.append($('<img>', {src: entry.image, alt: '', loading: 'lazy'}),
+                        el('strong', entry.name), el('span', entry.family + ' · ' +
+                            (entry.settings.paper === 'custom' ? '80 × 220 mm' : entry.settings.paper))).appendTo(gallery);
+                });
+            }
+            filter.on('change', populate);
+            populate();
+        }
+
         function renderDesign() {
             var gallery = el('details', '', 'kkpdf-card kkpdf-tokens').appendTo(pane);
             gallery.append(el('summary', $t('Start from a recipe')));
@@ -656,7 +860,7 @@ define([
             field(fields, 'brand', 'Brand name');
             field(fields, 'address', 'Business address', null, 'textarea');
             if (catalogTypes.indexOf(config.type) >= 0) {
-                brochure(editorOptions(), card('Product brochure', 'Start each product on a new page instead of using the standard item table.'));
+                brochure(editorOptions(), card('Product brochure', 'Arrange product cards and specifications on the printed pages.'));
             }
             panel = card('Layout style');
             var themeGrid = el('div', '', 'kkpdf-gallery').attr('aria-label', $t('Layout style')).appendTo(panel);
@@ -675,8 +879,39 @@ define([
             });
             panel = card('Paper and type');
             fields = grid(panel);
-            field(fields, 'paper', 'Paper size', dictionary({ A4: 'A4', A5: 'A5', Letter: 'Letter', Legal: 'Legal', custom: 'Custom' }));
-            field(fields, 'orientation', 'Orientation', dictionary({ P: 'Portrait', L: 'Landscape' }));
+            var receipt = model.receipts[config.paper];
+            field(fields, 'paper', 'Paper size', dictionary({ A4: 'A4', A5: 'A5', Letter: 'Letter', Legal: 'Legal',
+                receipt58: '58 mm receipt', receipt80: '80 mm receipt', custom: 'Custom' }));
+            field(fields, 'orientation', 'Orientation', dictionary({ P: 'Portrait', L: 'Landscape' })).prop('disabled', !!receipt);
+            if (receipt) {
+                el('p', $t('Each receipt page is 200 mm long. Use up to %1 item columns on this paper.')
+                    .replace('%1', receipt.columns), 'kkpdf-help').appendTo(panel);
+                if (!config.label_mode && config.type !== 'terms') {
+                    button('Use compact receipt columns', function () {
+                        changed(function (next) {
+                            var order = model.allowsTotals(next.type)
+                                ? ['name', 'qty', 'total_incl', 'total', 'sku', 'price', 'tax']
+                                : ['name', 'sku', 'qty', 'price', 'check', 'attribute'];
+                            var current = next.columns;
+                            next.columns = [];
+                            order.filter(function (key) { return current.indexOf(key) >= 0; }).forEach(function (key) {
+                                next.columns.push(key);
+                                if (model.printColumns(next).length > receipt.columns) { next.columns.pop(); }
+                            });
+                            if (!next.columns.some(function (key) { return key === 'name' || key === 'sku'; })) {
+                                next.columns = ['name'];
+                            }
+                            next.column_style = {};
+                            (next.data_fields || []).forEach(function (field) {
+                                if (field.slot === 'column') {
+                                    field.slot = 'item';
+                                    delete field.before;
+                                }
+                            });
+                        }, true);
+                    }).appendTo(panel);
+                }
+            }
             if (config.paper === 'custom') {
                 field(fields, 'width', 'Custom width (mm)', null, 'number');
                 field(fields, 'height', 'Custom height (mm)', null, 'number');
@@ -693,7 +928,9 @@ define([
             fields = grid(panel);
             field(fields, 'watermark', 'Watermark');
             field(fields, 'filename', 'Filename');
-            toggle(fields, 'duplex', 'Keep documents on separate sheets in two-sided PDF bundles');
+            if (!receipt) {
+                toggle(fields, 'duplex', 'Keep documents on separate sheets in two-sided PDF bundles');
+            }
             field(fields, 'barcode', 'Document barcode', data.barcodes);
             if (['shipment', 'invoice', 'creditmemo'].indexOf(config.type) >= 0) {
                 var origins = {number: 'Document number', order_number: 'Order number'};
@@ -1184,13 +1421,15 @@ define([
                         el('small', item.created_at + ' · ' + item.author)
                     ));
                     var loadButton = button('Load revision', function () {
+                        if (busy) { return; }
+                        cancelRevision();
                         var id = current.id;
                         var token = config;
+                        function isCurrent() { return pendingRevision === xhr && config === token && !busy; }
                         loadButton.prop('disabled', true);
-                        request(data.urls.history, { id: id, revision: item.revision }).done(function (result) {
-                            if (busy || !current || current.id !== id || config !== token) {
-                                return;
-                            }
+                        var xhr = pendingRevision = request(data.urls.history, { id: id, revision: item.revision });
+                        xhr.done(function (result) {
+                            if (!isCurrent()) { return; }
                             if (result.error) {
                                 message(result.error, true);
                                 return;
@@ -1198,9 +1437,10 @@ define([
                             selected = 'identity';
                             changed(function (next) { $.extend(next, model.copy(result.config)); }, true);
                             message($t('Revision loaded into the editor.'));
-                        }).fail(function (xhr) {
-                            message(errorText(xhr, 'The revision could not be loaded.'), true);
+                        }).fail(function (result) {
+                            if (isCurrent()) { message(errorText(result, 'The revision could not be loaded.'), true); }
                         }).always(function () {
+                            if (pendingRevision === xhr) { pendingRevision = null; }
                             loadButton.prop('disabled', false);
                         });
                     }).attr('aria-label', $t('Load revision %1').replace('%1', item.revision)).appendTo(row);
@@ -1228,7 +1468,7 @@ define([
 
         function editorOptions(host) {
             return {
-                host: host || pane, profile: config, getProfile: function () { return config; },
+                host: host || pane, canvasSession: canvasSession, profile: config, getProfile: function () { return config; },
                 sample: data.samples[config.type], defaults: data.defaults[config.type],
                 change: changed, message: message, catalog: data.catalog, barcodes: data.barcodes, columns: columns,
                 printColumns: model.printColumns(config), tableColumns: model.tableColumns(config),
@@ -1260,6 +1500,7 @@ define([
         }
 
         function openTab(tab) {
+            if (busy) { return; }
             active = tab;
             render();
         }
@@ -1287,7 +1528,7 @@ define([
             var specialized = config.brochure_mode || config.insert_pdf || config.dispatch_preset !== 'off' || config.label_mode || config.source_enabled || config.layers.length ||
                 (config.background_pdf && config.background_mode !== 'off') || config.data_fields.length ||
                 config.tax_display !== 'profile' || config.tax_note || config.tax_breakdown || config.tax_customer_vat || config.tax_seller_vat;
-            paperNotice.text(config.brochure_mode ? $t('Brochure layout starts each product on a new page. Open PDF to check the result.')
+            paperNotice.text(config.brochure_mode ? $t('Use Live preview to check the brochure pages and product images.')
                 : config.label_mode ? $t('Label mode replaces regular output. Open PDF to check the sheet.')
                 : $t('The illustration shows the base design. Open PDF to check all custom fields, artwork and styles.')).toggle(!!specialized);
             sheet.parent().toggle(!config.label_mode && !config.brochure_mode);
@@ -1326,15 +1567,16 @@ define([
             if (!allowedTab(active)) {
                 active = 'design';
             }
-            var wide = ['source', 'canvas', 'labels'].indexOf(active) >= 0;
+            var wide = ['source', 'canvas', 'labels', 'brands'].indexOf(active) >= 0;
             workspace.toggleClass('kkpdf-wide', wide);
-            preview.toggle(!wide);
+            preview.toggle(!wide || workspace.hasClass('kkpdf-proof-open'));
             if (wide) {
-                quick.append(previewHead, previewControls, routeResult, exportResult, paperNotice).show();
+                quick.append(previewHead, previewControls, recordTools.box, recordTools.report, routeResult, exportResult, sampleStatus, paperNotice).show();
             } else {
-                preview.prepend(previewHead, previewControls, routeResult, exportResult, paperNotice);
+                preview.prepend(previewHead, previewControls, recordTools.box, recordTools.report, routeResult, exportResult, sampleStatus, paperNotice);
                 quick.hide();
             }
+            if (releaseBrands) { releaseBrands(); releaseBrands = null; }
             unpublish.detach();
             pane.empty().attr('aria-labelledby', 'kkpdf-tab-' + active);
             tablist.find('[role=tab]').each(function () {
@@ -1343,7 +1585,15 @@ define([
                 $(this).attr({ 'aria-selected': String(on), tabindex: on ? 0 : -1 });
             });
             ({
-                design: renderDesign, stationery: renderStationery, content: renderContent,
+                design: renderDesign, collections: renderCollections, stationery: renderStationery, content: renderContent,
+                brands: function () {
+                    releaseBrands = brands({
+                        host: pane, url: data.urls.brands, preview: data.urls.preview, formKey: data.formKey,
+                        profiles: data.profiles, request: request, error: errorText, canPublish: data.canPublish,
+                        saving: function () { return saving || busy; }, lock: lockEditor,
+                        dirty: dirty, refresh: function () { window.location.reload(); },
+                    });
+                },
                 canvas: function () { canvas(editorOptions()); },
                 fields: function () { fieldsEditor(editorOptions()); },
                 source: function () { layouts.editor(editorOptions()); },
@@ -1401,6 +1651,26 @@ define([
             }
             if (config.paper === 'custom' && Math.min(config.width, config.height) - 2 * config.margin < 60) {
                 add('design', 'kkpdf-margin', 'Margin', $t('Leave at least 60 mm of printable space in both directions.'));
+            }
+            var receipt = model.receipts[config.paper];
+            if (receipt) {
+                if (config.orientation !== 'P' || Number(config.duplex)) {
+                    add('design', 'kkpdf-paper', 'Paper size', $t('Use portrait orientation and turn off duplex for receipt paper.'));
+                }
+                if (Number(config.margin) > receipt.margin || Number(config.size) > receipt.font) {
+                    add('design', 'kkpdf-margin', 'Margin', $t('For this receipt width, use margins up to %1 mm and font size up to %2 pt.')
+                        .replace('%1', receipt.margin).replace('%2', receipt.font));
+                }
+                if (config.brochure_mode || config.insert_pdf) {
+                    add('design', 'kkpdf-paper', 'Paper size', $t('Choose standard paper for product brochures or PDF insert pages.'));
+                }
+                var receiptColumns = model.tableColumns(config);
+                if (!config.label_mode && (receiptColumns.length > receipt.columns || receiptColumns.some(function (column) {
+                    return column === 'image' || column === 'barcode';
+                }))) {
+                    add('content', 'add-column', 'Columns', $t('Choose up to %1 receipt columns without item images or barcodes.')
+                        .replace('%1', receipt.columns), config.sections.findIndex(function (s) { return s.kind === 'items'; }));
+                }
             }
             if (!/^#[a-f\d]{6}$/i.test(config.accent)) {
                 add('design', 'kkpdf-accent', 'Accent color', $t('Choose a valid six-digit hex color.'));
@@ -1480,7 +1750,7 @@ define([
             return found;
         }
 
-        function validate(mode) {
+        function validate(mode, focusErrors) {
             var errors = issues(mode);
             validation.empty();
             if (!errors.length) {
@@ -1502,11 +1772,15 @@ define([
                     }
                 }, 'kkpdf-validation-link').appendTo(el('li').appendTo(list));
             });
-            validation.find('button').first().trigger('focus');
+            if (focusErrors !== false) { validation.find('button').first().trigger('focus'); }
             return false;
         }
 
         root.on('keydown', function (event) {
+            if (event.key === 'Escape' && root.hasClass('kkpdf-expanded') && !event.defaultPrevented) {
+                expand.trigger('click').trigger('focus');
+                return;
+            }
             if (!(event.metaKey || event.ctrlKey) || event.altKey || (event.originalEvent && event.originalEvent.isComposing)) {
                 return;
             }
@@ -1520,7 +1794,7 @@ define([
             }
         });
         window.addEventListener('beforeunload', function (event) {
-            if (dirty()) {
+            if (root[0].isConnected && (dirty() || inlineFields().is(function () { return this.value !== this.defaultValue; }))) {
                 event.preventDefault();
                 event.returnValue = '';
             }

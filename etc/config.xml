@@ -17,6 +17,7 @@
                 <methods>banktransfer=30,checkmo=20</methods>
             </invoice>
             <archive>
+                <electronic>0</electronic>
                 <enabled>0</enabled>
             </archive>
         </kramkit_pdf>

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace KramKit\PdfStudio\Model\Invoice;
 
+use KramKit\PdfStudio\Model\Layout\Paper;
+
 /** The visible invoice and the XML share the same reconciled values. */
 final class Presentation
 {
@@ -15,6 +17,9 @@ final class Presentation
         $profile['dispatch_preset'] = 'off';
         $profile['hide_same_delivery'] = false;
         $profile['tax_display'] = 'profile';
+        if (Paper::receipt($profile)) {
+            $profile['paper'] = 'A4';
+        }
         $seller = $data['seller'];
         $buyer = $data['buyer'];
         $credit = ($data['type'] ?? 'invoice') === 'creditmemo';
@@ -53,11 +58,14 @@ final class Presentation
         if ($data['service_date'] !== '') {
             $payment .= "\n" . __('Supply date %1', $data['service_date']);
         }
+        if (isset($data['period_start'], $data['period_end'])) {
+            $payment .= "\n" . __('Billing period %1 – %2', $data['period_start'], $data['period_end']);
+        }
         $items = [];
         foreach ($data['lines'] as $line) {
             $price = explode('.', $line['price']);
             $items[] = [
-                'name' => $line['name'], 'qty' => $line['qty'], 'sku' => $line['sku'],
+                'name' => $line['name'], 'qty' => $line['qty'] . ($line['unit'] === 'C62' ? '' : ' ' . $line['unit']), 'sku' => $line['sku'],
                 'price' => $price[0] . '.' . str_pad($price[1] ?? '', 2, '0'),
                 'tax_rate' => $line['category'] . ' ' . $line['rate'] . '%', 'total' => $line['net']
             ];

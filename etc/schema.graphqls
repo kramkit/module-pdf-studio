@@ -1,0 +1,19 @@
+type Mutation {
+    kramkitDownloadDocument(type: KramKitDocumentType!, entity_id: Int!, format: KramKitDocumentFormat = PDF): String
+        @resolver(class: "KramKit\\PdfStudio\\Model\\Resolver\\CustomerDocument")
+        @doc(description: "Issue one base64-encoded account document in the authenticated customer's current store view.")
+}
+
+enum KramKitDocumentType {
+    ORDER
+    INVOICE
+    SHIPMENT
+    CREDITMEMO
+}
+
+enum KramKitDocumentFormat {
+    PDF
+    FACTURX
+    FACTURX_XML
+    XRECHNUNG
+}

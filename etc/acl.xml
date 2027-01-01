@@ -10,6 +10,8 @@
                             <resource id="KramKit_PdfStudio::publish" title="Publish and withdraw profiles" translate="title"/>
                             <resource id="KramKit_PdfStudio::invoice" title="Export electronic invoices and credit notes" translate="title"/>
                             <resource id="KramKit_PdfStudio::jobs" title="Queue and retrieve personal print jobs" translate="title"/>
+                            <resource id="KramKit_PdfStudio::warehouse" title="Plan and verify warehouse picks" translate="title"/>
+                            <resource id="KramKit_PdfStudio::destinations" title="Monitor and retry automatic print jobs" translate="title"/>
                             <resource id="KramKit_PdfStudio::history" title="Review and export all document history" translate="title"/>
                             <resource id="KramKit_PdfStudio::print" title="Generate documents" translate="title"/>
                         </resource>

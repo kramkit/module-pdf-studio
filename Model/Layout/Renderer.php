@@ -94,8 +94,7 @@ class Renderer
 
     private function single(array $p, array $data, string $tmp, ?string $invoiceXml): string
     {
-        $format = $p['paper'] === 'custom'
-            ? [min($p['width'], $p['height']), max($p['width'], $p['height'])] : $p['paper'];
+        $format = Paper::engineFormat($p);
         $archive = $invoiceXml === null ? [] : ['PDFA' => true, 'PDFAauto' => true, 'PDFAversion' => '3-B'];
         $labels = $invoiceXml === null ? Dispatch::labels($p, $data) : [];
         $reserve = Dispatch::reserve($p, $labels);

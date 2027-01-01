@@ -15,6 +15,7 @@ use KramKit\PdfStudio\Model\Layout\Canvas;
 use KramKit\PdfStudio\Model\Layout\Brochure;
 use KramKit\PdfStudio\Model\Layout\ColumnStyle;
 use KramKit\PdfStudio\Model\Layout\Labels;
+use KramKit\PdfStudio\Model\Layout\Paper;
 use KramKit\PdfStudio\Model\Layout\SourceLayout;
 use KramKit\PdfStudio\Model\Layout\Stationery;
 
@@ -163,7 +164,7 @@ class Schema
             throw new LocalizedException(__('Check the color, two-letter country, payment code and attribute code.'));
         }
         foreach ([
-            'theme' => array_keys(self::THEMES), 'paper' => ['A4', 'A5', 'Letter', 'Legal', 'custom'],
+            'theme' => array_keys(self::THEMES), 'paper' => [...array_keys(Paper::FORMATS), 'custom'],
             'orientation' => ['P', 'L'], 'font' => array_keys(Typeface::choices()),
             'document_code_source' => ['number', 'order_number', 'tracking'],
             'item_code_source' => ['sku', 'attribute'],
@@ -251,6 +252,7 @@ class Schema
         $data['column_style'] = ColumnStyle::validate($data);
         $data['layers'] = Canvas::validate($data);
         $data = array_replace($data, Dispatch::validate($data), Inserts::validate($data));
+        Paper::validateReceipt($data);
         Background::review($data);
         SourceLayout::validate($data);
         return $data;

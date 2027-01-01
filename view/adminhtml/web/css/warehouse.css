@@ -1,0 +1,22 @@
+.kkwarehouse { max-width: 136rem; }
+.kkwarehouse section { background: #fff; border: 1px solid #ddd; margin-bottom: 2rem; padding: 2rem; }
+.kkwarehouse h2 { font-size: 2rem; margin: 0 0 1rem; }
+.kkwarehouse-form { display: grid; align-items: end; gap: 1rem 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kkwarehouse-form label { display: grid; gap: .35rem; }
+.kkwarehouse-wide { grid-column: 1 / -1; }
+.kkwarehouse select, .kkwarehouse input, .kkwarehouse textarea { border: 1px solid #aaa; min-height: 3.2rem; padding: .45rem .7rem; }
+.kkwarehouse-form button { justify-self: start; }
+.kkwarehouse-result-header { display: flex; justify-content: space-between; align-items: start; gap: 1.5rem; }
+.kkwarehouse-table { overflow-x: auto; margin-bottom: 2rem; }
+.kkwarehouse-table table { width: 100%; }
+.kkwarehouse-table td, .kkwarehouse-table th { padding: .7rem; vertical-align: top; }
+.kkwarehouse-table ul { margin: 0; padding-left: 1.5rem; }
+.kkwarehouse .kkwarehouse-location th { background: #eee; color: #303030; text-align: left; }
+.kkwarehouse .kkwarehouse-short td:nth-child(5) { color: #a12a20; font-weight: bold; }
+.kkwarehouse [data-warning]:not(:empty) { background: #fff4db; padding: .75rem 1rem; }
+.kkwarehouse [role=status]:empty { display: none; }
+
+@media (max-width: 700px) {
+    .kkwarehouse-form { grid-template-columns: minmax(0, 1fr); }
+    .kkwarehouse-result-header { flex-direction: column; }
+}

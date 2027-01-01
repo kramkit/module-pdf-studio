@@ -27,6 +27,25 @@
             "KRAMKIT_PDF_REVISION_PROFILE_ID_KRAMKIT_PDF_PROFILE_PROFILE_ID": true
         }
     },
+    "kramkit_pdf_brand_link": {
+        "column": {
+            "recipient_profile_id": true,
+            "recipient_revision": true,
+            "source_profile_id": true,
+            "source_revision": true,
+            "store_id": true,
+            "include_background": true,
+            "include_layers": true
+        },
+        "index": {
+            "KRAMKIT_PDF_BRAND_LINK_SOURCE_SCOPE": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "KRAMKIT_PDF_BRAND_LINK_RECIPIENT_PROFILE_ID": true,
+            "KRAMKIT_PDF_BRAND_LINK_SOURCE_PROFILE_ID": true
+        }
+    },
     "kramkit_pdf_job": {
         "column": {
             "job_id": true,
@@ -90,6 +109,10 @@
             "total": true,
             "bytes": true,
             "job_id": true,
+            "record_id": true,
+            "store_id": true,
+            "profile_id": true,
+            "profile_revision": true,
             "channel": true,
             "created_at": true
         },
@@ -97,6 +120,49 @@
             "KRAMKIT_PDF_EVENT_OWNER_ID_EVENT_ID": true,
             "KRAMKIT_PDF_EVENT_CREATED_AT": true,
             "KRAMKIT_PDF_EVENT_JOB_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "kramkit_pdf_print_destination_job": {
+        "column": {
+            "job_id": true,
+            "dedupe_key": true,
+            "store_id": true,
+            "record_id": true,
+            "event": true,
+            "document": true,
+            "transport": true,
+            "printer": true,
+            "status": true,
+            "attempt": true,
+            "lease": true,
+            "reason": true,
+            "reference": true,
+            "available_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "KRAMKIT_PDF_PRINT_DEST_JOB_AVAILABLE": true,
+            "KRAMKIT_PDF_PRINT_DEST_JOB_UPDATED": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "KRAMKIT_PDF_PRINT_DEST_JOB_DEDUPE": true
+        }
+    },
+    "kramkit_pdf_electronic_original": {
+        "column": {
+            "store_id": true,
+            "document_type": true,
+            "entity_id": true,
+            "format": true,
+            "order_id": true,
+            "bytes": true,
+            "content": true,
+            "issued_at": true,
+            "purged_at": true
         },
         "constraint": {
             "PRIMARY": true

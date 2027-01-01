@@ -95,6 +95,9 @@ final class Amounts
             $groupNet = 0;
             $rawTaxes = [];
             foreach ($indices as $index) {
+                if ($lines[$index]['reason'] !== $group['reason']) {
+                    throw new LocalizedException(__('Use one consistent VAT reason for lines in the same tax category and rate.'));
+                }
                 $groupNet += $lineNet[$index];
                 $rawTaxes[$index] = $lines[$index]['tax'];
             }

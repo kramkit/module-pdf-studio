@@ -15,6 +15,7 @@ assert.strictEqual(geometry.move(layer, 'resize', [0, -20], true, [80, 120]).hei
 assert.strictEqual(geometry.move(layer, 'resize', [60, 110], true, [80, 120]).width, 65);
 assert.strictEqual(layer.x, 15);
 assert.strictEqual(geometry.normalize({}, [80, 120]).width, 50);
+assert.strictEqual(geometry.normalize({ locked: true }, [80, 120]).locked, undefined);
 assert.strictEqual(geometry.normalize({ kind: 'constructor', color: 'url(file)' }, [80, 120]).kind, 'text');
 assert.strictEqual(geometry.normalize({ color: 'url(file)' }, [80, 120]).color, '#24343D');
 assert.strictEqual(geometry.shown({ visible: true, pages: 'last' }, 'first'), false);
@@ -35,4 +36,23 @@ assert.strictEqual(geometry.dispatchBand({...sheet, label_mode: true}), null);
 ['returns', 'addresses', 'shipping_gift'].forEach(dispatch_preset => {
     assert(!geometry.dispatchBand({...sheet, paper: 'custom', width: 110, height: 135, dispatch_preset}).fits);
 });
+assert.strictEqual(geometry.pixelWidth(25.4, 100), 96);
+assert.strictEqual(geometry.pixelWidth(25.4, 150), 144);
+const left = {...layer, x: 10, y: 20, width: 20, height: 10};
+const right = {...layer, x: 50, y: 10, width: 15, height: 10};
+let drag = geometry.drag([left, right], 'move', [33, -20], false, [80, 120]);
+assert.deepStrictEqual(drag.layers.map(({x, y}) => [x, y]), [[25, 10], [65, 0]]);
+drag = geometry.drag([left], 'move', [10.37, 3.4], true, [80, 120], {
+    targets: [[40.5], [23.2]], tolerance: [1, 1],
+});
+assert.deepStrictEqual(drag.guides, [40.5, 23.2]);
+assert.deepStrictEqual([drag.layers[0].x, drag.layers[0].y], [20.5, 23.2]);
+drag = geometry.drag([right], 'resize', [14, -24], false, [80, 120], {
+    targets: [[80], [13.5]], tolerance: [2, 2],
+});
+assert.deepStrictEqual(drag.guides, [80, null]);
+assert.strictEqual(drag.layers[0].height, 4);
+assert.deepStrictEqual(geometry.paste([left, right], [80, 120]).map(({x, y}) => [x, y]), [[14, 24], [54, 14]]);
+assert.deepStrictEqual(geometry.paste([left, {...right, x: 78}], [80, 120]).map(({x, width}) => [x, width]),
+    [[0, 20], [65, 15]]);
 console.log('PDF Studio canvas geometry checks passed');

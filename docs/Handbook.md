@@ -1,4 +1,4 @@
-# KramKit PDF Studio 0.6.0
+# KramKit PDF Studio 1.0.0
 
 ## Start with one store
 
@@ -8,16 +8,20 @@ The controls change the working copy. The page illustration shows the base desig
 
 | Task | Where to go | What to check |
 | --- | --- | --- |
-| Inspect a draft in place | Sample data → Render here | Check the generated PDF beside the editor. Editing the layout closes the old sample. |
+| Inspect a draft in place | Sample data → Live preview | Check that the PDF refreshes after editing. |
 | Test a design | Sample data → Open PDF | Read the entire file and inspect the paper size. |
-| Verify a real order | Specific record → Internal entity ID | Use the numeric database ID of the chosen document type. An invoice needs its own ID. |
+| Verify a real order | Specific record → Find records | Search by exact document number or SKU. Check the store and record type before choosing a match. |
 | Predict a rule change | Specific record → Check routing | Compare the current winner with the winner after a hypothetical publication. No revision is written. |
 | Keep work private | Save draft | Check the saved and published revision numbers separately. |
 | Publish a revision | Publish | Review the scope and verify a matching and a nonmatching record. |
 | Stop using a layout | Unpublish | The next matching rule or the built-in layout takes over. |
 | Recover a design | Revision history | Load the earlier revision, inspect its PDF and publish a new revision. |
 
-**Render here** uses sample data only. It submits the unsaved settings on demand. Switching to a specific record cancels a pending sample and removes its file from the preview area. Choose **Open PDF** on full-width workspaces or if your browser blocks embedded PDFs.
+**Live preview** submits the working copy after a short pause in editing. The viewer discards obsolete responses. **Render here** makes a single proof. Use **Open PDF** when your browser blocks embedded PDFs. A real proof can contain personal data. Close the preview before sharing the screen. Switch on **Auto-save drafts** to save after an idle period. Review any conflict before saving again. Autosave never publishes.
+
+Choose **Collections** to browse 25 sample invoice designs by family. The thumbnails show rendered examples. Apply one to the current type and review the actual document. Use **Full screen** for more space and Escape to return. Drag an editable section on the page or edit its text directly. In **Canvas**, use zoom, millimetre rulers, guides and multiple selection to align layers. Groups, locks and copied layers are editing aids for the current session. Save the resulting layout as a draft.
+
+Try the relevant samples for long names, international text, 100 lines, business customers, discounts and partial documents. **Check layout** renders a sample and reports page dimensions, layout and data risks. Some checks estimate available space. Inspect the first and last pages, breaks, overlapping text and scan quality on the intended paper.
 
 A record preview checks both the PDF printing permission and the Magento permission for the chosen entity. A preview uses the profile in the editor even when routing would select a different profile. Publication and channel activation are separate operations.
 
@@ -48,11 +52,17 @@ Printing does not issue invoices, capture payment, change inventory or authorize
 
 Open **Design → Start from a recipe → Product brochure**, or import the [catalog example](../examples/catalog-brochure.json). In a product sheet or catalog profile, turn on **Use brochure layout**. Turn off label sheets and custom HTML first. Choose the cover, product images and short, full or no description. For a single public product, turn off the cover if the product should appear immediately.
 
-The cover uses the brand, title, store identity and introduction. A short catalog of up to eight products also gets a numbered index when the printable page has at least 100 × 155 mm and the combined introduction, address and title fit 200 characters. Each product starts on a new page. Lengthy content can continue onto another page. The brochure replaces the standard section sequence. It keeps the running heading, footer, watermark, Canvas, background and inserts.
+The cover uses the brand, title, store identity and introduction. A short catalog of up to eight products also gets a numbered index when the printable page has at least 100 × 155 mm and the combined introduction, address and title fit 200 characters. By default each product starts on a new page. A catalog can target one to four products per page. Enable a linked contents page, product QR links, up to three additional images and a comparison of approved fields as needed. Lengthy content can continue onto another page. The brochure replaces the standard section sequence. It keeps the running heading, footer, watermark, Canvas, background and inserts.
 
 Choose **Content → Item table** for SKU, price, barcode and product attribute selection. Use **Data & tax** for additional public product attributes. The product name remains the page heading. Public product sheets remove the standard price column and price sorting. Review free text, images and custom attributes separately before making them public.
 
 The main local product image takes priority over the thumbnail. The renderer accepts local JPEG and PNG files up to 5 MiB and 16 megapixels and resamples brochure images to a maximum edge of 580 pixels. Short descriptions use up to 1,200 characters and full descriptions up to 4,000. HTML, scripts and store directives are removed. Check the actual store view with a product that has a long name and a missing image. Select up to 50 products in one store for a catalog.
+
+### Generate large private catalogs
+
+Publish a catalog brochure for an active store. Run `bin/magento kramkit:pdf:catalog:generate --store=default --output=spring-preview --volume-size=24`. Choose an unused directory name under `var/kramkit-pdf/catalog`. Keep the files private and remove obsolete runs. Volumes use 1–50 products in entity ID order, with sorting applied inside each volume. Use `--category` or a paired `--attribute` and `--value` to narrow the selection. Select filters expect option IDs.
+
+Prices are omitted by default. For private simple-product offers, add both `--customer-group` and `--quantity`. Confirm the store price index, currency and tier basis. Shared catalogs and catalog permissions require separate integration. Keep these files out of public media directories.
 
 ## Design and branding
 
@@ -76,6 +86,10 @@ Open **Stationery**. **Classic frame** centers the heading inside a frame. **Mod
 4. Switch between **First page** and **Continuation**. Add the document title or brand and number to subsequent pages. Set the repeating footer alignment and treatment. Always open the actual PDF with a long order before publishing. The continuation preview illustrates a page style and does not calculate the number of printed pages.
 
 Expand **Additional footer blocks** under **Running pages** for up to four text blocks in total. Each block accepts 180 characters and document placeholders. Empty blocks take no space. The PDF divides the row equally when each block has at least 36 mm of available width. On narrower pages it stacks them. Long expanded text may end in an ellipsis. Use the actual PDF to verify important values, including the page number on a separate row.
+
+### Update a Brand Kit
+
+Save a source and publish recipient profiles in the same store scope. Open **Brand Kits**, select the source revision and up to 20 recipients. Backgrounds and Canvas layers are separate choices. Select **Review changes**, inspect the before and after proofs, then confirm publication with a publisher role. The operation creates linked editions together. A pending draft or stale revision stops the batch. Repeat the review to propagate a later change. A saved link never silently republishes recipient profiles.
 
 ### Copy a brand across documents
 
@@ -137,6 +151,8 @@ For regular order confirmations, pro forma invoices, invoices and credit memos, 
 Enable the seller VAT ID to read it from store information. Enable the customer VAT ID to read it from the saved order. Both are optional. A tax note can appear always, when tax was charged or when the record shows no tax. Use a short note of up to 500 characters and verify the result with a representative transaction.
 
 ### Connect approved order and item fields
+
+For supported companion modules see [KramKit module integrations](Integrations.md).
 
 In a deployment module, configure the `orderFields` and `itemFields` constructor arguments of `KramKit\PdfStudio\Model\Data\Connections` as alias-to-label maps. For example, register `warehouse_reference` with the label “Warehouse reference”. An alias can read the corresponding record value or receive its value from a listener on `kramkit_pdf_sales_fields`. The listener can use the provided source, record and document to populate the selected aliases in the `values` object.
 
@@ -280,9 +296,20 @@ Open **Stores → Configuration → Sales → KramKit PDF Studio → Electronic 
 - Select **Enabled electronic invoice formats** and enable document generation under Document delivery. Grant the operator **Generate documents**, **Export electronic invoices and credit notes** and native invoice access. Designing the profile also requires the editor permission. The account and email channels remain separate opt-ins.
 - Map each Magento payment method explicitly. For example, enter `banktransfer=30,checkmo=20`. Unmapped methods stop export. Use 10 for cash, 20 for cheque, 30 for credit transfer, 48 for payment card, 58 for EUR SEPA credit transfer and 97 for clearing between partners. For cards, only the four digits from `cc_last_4` are used. Missing or malformed last-four data blocks the file.
 - Set the payment term in days for open invoices. The default is 30. The invoice issue date uses the original store time zone. Paid invoices show the full prepaid amount and zero due. The module never captures payments or creates Magento invoices.
-- For XRechnung, confirm that **Buyer reference (BT-10)** matches the reference required by the recipient. The default reads the payment purchase order number. Use an existing allowed order field for a routing identifier such as a Leitweg-ID. The module never substitutes its own order number. Electronic addresses use email scheme EM. Other routing schemes require an adapter.
+- For XRechnung, confirm that **Buyer reference (BT-10)** matches the reference required by the recipient. The default reads the payment purchase order number. Use an existing allowed order field for a routing identifier such as a Leitweg-ID. The module never substitutes its own order number. Electronic addresses use email scheme EM by default. Structured buyer data can supply a GLN instead.
 - The optional **Supply date field (BT-72)** reads an actual ISO date from invoice data. If you enter a field code, all affected invoices must have a valid date there. Leaving it blank omits the date, which some recipients flag. Verify how the date is populated for split deliveries.
-- Keep **VAT treatment of zero-rate lines** at **Stop and review** until the correct treatment is known. Z is zero-rated, E is exempt and AE is reverse charge. E and AE require the exemption reason. AE also needs the buyer VAT ID. One setting covers all zero-rate lines in this store, including untaxed shipping with no recorded rate. Do not use a single setting for mixed treatments.
+- Keep **VAT treatment of zero-rate lines** at **Stop and review** until the correct treatment is known. Z is zero-rated, E is exempt and AE is reverse charge. E and AE require the exemption reason. AE also needs the buyer VAT ID. The default setting covers zero-rate lines and shipping unless explicit item evidence applies. Do not use a single setting for mixed treatments.
+
+### Supply explicit invoice data
+
+Enable **Use structured invoice and order item fields** only when a trusted integration populates the following Magento data. The module reads values supplied at render time. It does not create ERP fields or infer them from product text.
+
+- Set `kkpdf_unit` on each priced sales order item. Supported codes are C62, H87, KGM, GRM, LTR, MLT, MTR, MTK, MTQ, HUR, DAY, MON and ANN.
+- For untaxed items provide `kkpdf_vat_category` as Z, E or AE and the required `kkpdf_vat_reason`. Use a consistent reason per category and rate. Check shipping separately.
+- Set both `kkpdf_period_start` and `kkpdf_period_end` to ISO calendar dates when billing a service period. An optional `kkpdf_buyer_gln` is a 13-digit string with a valid check digit, emitted under scheme 0088. Credit notes use their original invoice for these fields.
+- Use `kkpdf_prepaid` only for the exact amount allocated to this invoice, in invoice currency and whole cents. The amount must agree with the paid state. A credit note follows refund rules.
+
+When KramKit Peppol is installed, the electronic proof panel can open UBL preview and queue status for a permitted saved invoice or credit memo. The Peppol module controls its own eligibility, permissions and network configuration. A preview does not submit a document.
 
 ### Review before delivery
 
@@ -292,7 +319,7 @@ The Factur-X hybrid uses the matching invoice or credit memo profile for the vis
 
 PDF backgrounds and inserts, detachable labels, Canvas layers, custom fields, regular tax display, label sheets, gift messages and HTML / CSS layouts apply to ordinary PDFs. The hybrid uses the invoice or credit note number if a document mark is enabled. Review a Factur-X proof separately to check the hybrid presentation.
 
-The adapter supports open and paid commercial invoices in two-decimal currencies, with a single VAT rate per line and unit code C62. A shipping charge is its own line. Discounts and tax compensation enter the net line amount. A split invoice uses the invoiced quantities. The adapter rejects canceled invoices, unsupported deductions, compounded taxes, mismatched totals and irreconcilable rounding. Check the unit code and tax treatment against the actual goods. Partial settlement schedules, external clearance, electronic signatures and transmission networks are outside this adapter.
+The adapter supports open and paid commercial invoices in two-decimal currencies, with a single VAT rate per line and default unit code C62. A shipping charge is its own line. Discounts and tax compensation enter the net line amount. A split invoice uses the invoiced quantities. The adapter rejects canceled invoices, unsupported deductions, compounded taxes, mismatched totals and irreconcilable rounding. Check the unit code and tax treatment against the actual goods. Partial settlement schedules, external clearance, electronic signatures and transmission networks are outside this adapter.
 
 ### Issue an electronic credit note
 
@@ -312,7 +339,7 @@ Open the invoice in Sales for individual exports. Select up to 20 invoices in th
 
 An enabled Factur-X email attachment replaces the ordinary invoice PDF. XRechnung is independent and can accompany the ordinary invoice PDF. If electronic generation fails, Magento can still send the original message. Review the store log, fix the invoice data and deliver the missing file separately. Keep automatic delivery disabled when receipt of the file is a prerequisite for sending the message.
 
-Use these CLI commands on a development installation. Omitting the invoice ID produces synthetic data. Omitting the output path generates the file in memory. An output path must be absolute, outside Magento and new. Choose a private directory. Electronic exports regenerate using the current store settings and published profile. Keep issued electronic files in your own archive when you need historical copies.
+Use these CLI commands on a development installation. Omitting the invoice ID produces synthetic data. Omitting the output path generates the file in memory. An output path must be absolute, outside Magento and new. Choose a private directory. Checking a saved record without an output path tests the current rendering without issuing an original. Writing a real document can preserve or reuse an encrypted electronic original when enabled.
 
 ```sh
 bin/magento kramkit:pdf:invoice --format=facturx
@@ -351,7 +378,7 @@ Enable email only in a test mailbox environment first. Inspect the message conte
 
 ### Preserve original invoice PDFs
 
-For the intended store view, enable **Stores → Configuration → Sales → KramKit PDF Studio → Original invoice PDFs → Preserve the first issued invoice PDF**. This optional setting stores the first ordinary PDF that PDF Studio issues for a saved invoice, up to 8 MiB, encrypted in the Magento database. Eligible single reprints return the original file. Combined PDFs assemble the preserved invoice pages with the other selected documents.
+For the intended store view, enable **Stores → Configuration → Sales → KramKit PDF Studio → Document originals → Preserve the first issued invoice PDF**. This optional setting stores the first ordinary PDF that PDF Studio issues for a saved invoice, up to 8 MiB, encrypted in the Magento database. Eligible single reprints return the original file. Combined PDFs assemble the preserved invoice pages with the other selected documents.
 
 An eligible admin print, native print replacement, account download, ordinary email attachment or background render can issue the original. Studio previews and electronic formats use their own generation paths. Reprints keep the issued content after profile edits. With preservation disabled, ordinary renders use the current profile and stored originals remain available to the export command.
 
@@ -361,6 +388,22 @@ Originals stay until purged or until the corresponding invoice is deleted. Set a
 bin/magento kramkit:pdf:archive:export 42 1 /private/exports/invoice-42.pdf
 bin/magento kramkit:pdf:archive:purge 42 1 --confirm
 ```
+
+### Preserve electronic originals
+
+Enable **Document originals → Preserve electronic invoices and credit notes** independently for each store after reviewing privacy, backups and retention. A successful issue retains encrypted bytes even when a later email or ZIP operation fails. Studio proofs skip issuance. Enabled channels reuse originals with the same store, entity type, entity ID and format. Turning off preservation resumes regular rendering. Archived material remains accessible for authorized export.
+
+The first issued Factur-X PDF determines its embedded XML. A subsequent PDF must agree with an earlier standalone XML or the issue stops. Use `bin/magento kramkit:pdf:archive:electronic invoice 123 1 facturx /private/new-file.pdf` with actual identifiers and a new private path. For removal omit the path and supply both `--purge --confirm`. This permanently removes the Factur-X pair and leaves an issuance marker. XRechnung is independent. Plan explicit electronic archive cleanup, including after source deletion.
+
+### Validate and sign a copy
+
+For local checks install trusted validator releases on an isolated host. Set `KOSIT_JAR` and `KOSIT_CONFIG` to the validator and rules directory and `MUSTANG_JAR` to the Mustang CLI. Run `python3 tools/validate_invoice.py xrechnung invoice.xml`, `python3 tools/validate_invoice.py facturx invoice.pdf` or `python3 tools/validate_invoice.py facturx_xml facturx.xml`. Keep the host offline for confidential material. These wrappers expect the tested validator versions in the verification notes.
+
+For an offline signed derivative, install `pyHanko==0.38.3` in a separate Python environment. Run `python tools/sign_pdf.py invoice.pdf signed.pdf --identity /private/identity.p12 --trust /private/roots.pem`. Keep the credential outside Magento with mode 0600. The tool prompts for its password, signs an unsigned file and validates a new copy against the supplied trust roots. It leaves the source and archive unchanged. Confirm recipient trust, revocation, timestamp and signature requirements separately. Revalidate the final hybrid file.
+
+### Customer API
+
+Use the authenticated customer’s store view. POST to `/rest/default/V1/kramkit/pdf/mine` with `{"type":"invoice","entityId":123,"format":"pdf"}`. The equivalent GraphQL operation is `mutation { kramkitDownloadDocument(type: INVOICE, entity_id: 123, format: PDF) }`. Decode the returned base64 string. Keep responses private. The file limit is 8 MiB before encoding. Supported types are order, invoice, shipment and creditmemo. Electronic invoice and credit memo formats are facturx, facturx_xml and xrechnung. Use uppercase enum values in GraphQL. Account settings, visible order status, owner and exact store scope apply.
 
 ## Print in batches
 
@@ -378,22 +421,38 @@ From **Catalog → Products**, set the Store View filter, choose products and se
 
 In **Catalog → Products**, choose the Store View for the warehouse’s website, select 1–50 products assigned to it and choose **Print Warehouse Stock Worksheet**. The operator needs **Generate documents**, product access and stock permission. The fixed worksheet lists each SKU, barcode, product name and salable quantity for the website’s assigned stock, sorted by SKU. Salable quantity accounts for reservations and the out-of-stock threshold. `N/A` indicates an unavailable salable quantity for the product type.
 
+### Verify warehouse picks
+
+Open **Sales → Operations → Warehouse Picking**. Choose an active source for the store website, enter up to 25 exact order numbers and select approved zone, aisle, bin and barcode fields. Build the pick list and review on-hand quantities and shortages. Older orders receive available units first. Print the combined PDF and scan the allocated items while packing. The check does not reserve stock, save a shipment or change orders.
+
+### Receipt and label printers
+
+Choose **58 mm receipt** or **80 mm receipt** and use compact receipt columns. Each portrait page is 200 mm long. Use at most three or four item columns respectively. The Factur-X presentation falls back to A4. On the Products grid choose **Download Zebra ZPL Stock Labels** for a local 50 × 30 mm file at 203 dpi. Test the stock, QR size and character set on the actual device before a print run.
+
+## Automatic printing
+
+Set a store view under **Automatic printing** and review a JSON rule array before enabling the switch. For example, `[{"event":"order_created","group":"*","document":"packing","transport":"cups","printer":"warehouse"}]` targets a local CUPS queue. Use a numeric customer group ID or the wildcard. Order creation supports order, proforma, packing, pick and gift. For invoice_created, shipment_created and creditmemo_created use the matching document type. The limit is twelve rules.
+
+- For CUPS deploy `/usr/bin/lp` and configure the local queue. For PrintNode use transport `printnode`, a string printer ID and the encrypted store API key. PrintNode transfers the PDF to an external service. Obtain approval for customer data before enabling it.
+- For `agent` use a private Unix socket. Create `/var/run/kramkit-pdf` with mode 0700 owned by the worker account. Run `python3 tools/print_agent.py --printer warehouse` as that account. Repeat the printer flag for other allowed local queues. Supervise this process and remove a stale socket only after verifying that no listener owns it.
+- Review `bin/magento kramkit:pdf:print:status` or the destination panel in **PDF Document Center** with the separate monitoring permission. Cron handles one eligible job per worker invocation. `bin/magento kramkit:pdf:print:work` can send a real file. Submitted means the destination acknowledged it. Verify physical delivery separately. Check uncertain handoffs with the operator. Only confirmed failures support **Queue again** or `--retry=ID`. Disabling the matching rule stops future eligible work.
+
 ## Background print jobs
 
 Grant **Queue and retrieve personal print jobs**, **Generate documents** and permission for the Magento source grid. Electronic runs also require **Export electronic invoices and credit notes**. Store settings and permissions are checked again during processing. The download checks the requesting operator, permissions and current format settings.
 
 1. Select 1–250 records in Orders, Invoices, Credit Memos, Shipments or Products. In **Actions**, choose **Prepare Background Print Job**. Narrow a large filtered selection before submitting.
 2. Choose a document and format. The list includes electronic options enabled for all selected store views. If a selected memo is unlinked, unrefunded or manually adjusted, the form explains why only ordinary PDFs are available. The same check hides those electronic links from the customer account. For products choose one active store. **Separate PDF files** creates one per record. **Combined PDF files** splits the selection into groups of up to 25. A consolidated picking list combines allocations within each group. An order packet creates one PDF per order. Electronic documents always have separate files.
-3. Select **Queue print job**. The page shows progress, attempts and expiry in UTC. You may leave. To return, use **Print jobs & history** in the editor or **Sales → Operations → Print Jobs and History**. The list refreshes periodically while a visible job is active, for up to 15 minutes. Choose **Refresh** to resume.
+3. Select **Queue print job**. The page shows progress, attempts and expiry in UTC. You may leave. To return, use **Print jobs & history** in the editor or **Sales → Operations → PDF Document Center**. The list refreshes periodically while a visible job is active, for up to 15 minutes. Choose **Refresh** to resume.
 4. Select **Download ZIP** when ready. Each job is limited to 64 MiB of rendered content and 64 MiB of ZIP data. A failed record prevents publication of a partial archive. Select the job number for its event history.
 
-The worker uses current source records and published designs at processing time, and reuses preserved invoice originals where applicable. It stages the output in a private operating-system temporary directory and stores the finished ZIP as encrypted chunks in the Magento database. Only the requesting operator can retrieve it. **Cancel** stops queued work or invalidates a running job. A render in progress may finish before the worker discards the files. **Retry** allows up to three attempts in total. **Remove** deletes a finished job and its ZIP, retaining history and any separately preserved invoice originals.
+The worker uses current source records and the published layout revisions captured at submission for new jobs, and reuses preserved invoice originals where applicable. It stages the output in a private operating-system temporary directory and stores the finished ZIP as encrypted chunks in the Magento database. Only the requesting operator can retrieve it. **Cancel** stops queued work or invalidates a running job. A render in progress may finish before the worker discards the files. **Retry** allows up to three attempts in total. **Remove** deletes a finished job and its ZIP, retaining history and any separately preserved invoice originals.
 
 Magento schedules a separate worker process every minute in the `kramkit_pdf_studio` group. If your scheduler runs individual groups, include `bin/magento cron:run --group=kramkit_pdf_studio` every minute. Each invocation processes at most one job and cleans expired entries. A worker that reports no progress for 30 minutes is marked failed on the next sweep. To process one queued job manually, run `bin/magento kramkit:pdf:work`. It can process a real pending selection.
 
 ## Export history and retention
 
-Use **Export history** on the jobs page to filter by document, format, channel, event, date range or job ID. Apply the filters before **Download filtered CSV**. Narrow the date range if more than 5,000 events match. Times are UTC. The history records event time, operator and job IDs where available, type, format, channel, outcome, count and byte size. It excludes customer names, addresses, record numbers and document contents.
+Use **Export history** on the jobs page to filter by document, format, channel, event, date range or job ID. Apply the filters before **Download filtered CSV**. Narrow the date range if more than 5,000 events match. Times are UTC. The history records event time, operator and job IDs where available, type, format, channel, outcome, count and byte size. It excludes customer names, addresses and document contents. Individual events can carry internal source and store IDs plus the resolved layout revision. The center resolves document numbers only with source permission. Use **Print again** to generate an eligible copy, or **Download original** with audit access for a preserved file. Review failed email attachments before sending a replacement. Magento may have sent the rest of the message.
 
 Operators see their own events. **Review and export all document history** also shows other operators, background activity and unassigned events such as customer downloads. This permission never grants access to another operator's ZIP. A generated event records successful file creation. A downloaded event records retrieval of the archive by Magento. Neither proves receipt by the customer. Sample previews are excluded. History is operational and best effort. A logging outage does not block sales email.
 
@@ -421,6 +480,6 @@ Under **Stores → Configuration → Sales → KramKit PDF Studio → Background
 | A stock worksheet rejects the selection | Check the store view, website assignments, assigned stock, role and 50-product limit. |
 | The batch fails | Reduce the selection, confirm all stores are enabled and inspect oversized documents. |
 
-Run `bin/magento kramkit:pdf:check --store=default --published --readiness` for each store. It checks access to the six PDF Studio tables, Magento encryption, idle jobs and recent print cron activity. The queue checks cover all stores. With `--require-cron` a missing success within 15 minutes causes a failed exit. This is useful after a scheduled deployment. A successful cron invocation alone does not establish that each individual print job succeeded. Inspect **Print Jobs and History** for failed jobs.
+Run `bin/magento kramkit:pdf:check --store=default --published --readiness` for each store. It checks access to the nine PDF Studio tables, Magento encryption, idle jobs and recent print cron activity. The queue checks cover all stores. With `--require-cron` the command fails if either the batch or automatic printing worker has no recorded success within 15 minutes. This is useful after a scheduled deployment. A successful cron invocation alone does not establish that each individual print job succeeded. Inspect **PDF Document Center** for failed jobs.
 
 Use `bin/magento kramkit:pdf:check --store=default --published` to render and parse the built-in examples and applicable published profiles without sending messages or writing generated customer PDFs. Add `--type=invoice` to isolate one document family. The synchronous limit is 500 input lines per sales document and 800,000 bytes of generated layout markup excluding image bytes. Test resource usage with the largest expected orders before enabling automatic email attachments.

@@ -4,5 +4,8 @@
         <job name="kramkit_pdf_studio_process" instance="KramKit\PdfStudio\Cron\Process" method="execute">
             <schedule>* * * * *</schedule>
         </job>
+        <job name="kramkit_pdf_studio_print_destinations" instance="KramKit\PdfStudio\Cron\Printing" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
     </group>
 </config>

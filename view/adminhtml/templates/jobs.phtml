@@ -20,6 +20,51 @@ $pagination = static function ($page) use ($escaper) {
 };
 ?>
 <div class="kkjobs" data-mage-init='{"KramKit_PdfStudio/js/jobs":{}}'>
+    <?php if ($data['mailFailures']): ?>
+    <section class="kkj-warning">
+        <h2><?= $escaper->escapeHtml(__('Email attachment failures in retained history')) ?></h2>
+        <p><?= $escaper->escapeHtml(__('Magento may have sent these messages without a document. Review the record before sending a corrected file.')) ?></p>
+        <a href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/index', ['_query' => ['channel' => 'email', 'status' => 'failed'], '_fragment' => 'kkj-history'])) ?>">
+            <?= $escaper->escapeHtml(__('Review failures (%1)', $data['mailFailures'] > 100 ? '100+' : $data['mailFailures'])) ?>
+        </a>
+    </section>
+    <?php endif ?>
+    <?php if (!empty($data['handoffs'])): ?>
+    <section>
+        <h2><?= $escaper->escapeHtml(__('Recent automatic print jobs')) ?></h2>
+        <p><?= $escaper->escapeHtml(__('Submitted means the destination accepted the file. Check uncertain handoffs at the printer before making another copy.')) ?></p>
+        <div class="kkj-scroll"><table>
+            <thead><tr>
+                <?php foreach ([__('Job'), __('Updated (UTC)'), __('Document'), __('Store ID'), __('Destination'), __('State'), __('Attempts'), __('Details'), __('Action')] as $column): ?>
+                    <th scope="col"><?= $escaper->escapeHtml($column) ?></th>
+                <?php endforeach ?>
+            </tr></thead>
+            <tbody>
+            <?php foreach ($data['handoffs'] as $row): ?>
+                <tr>
+                    <td>#<?= (int)$row['job_id'] ?></td>
+                    <td><?= $escaper->escapeHtml($row['updated_at']) ?></td>
+                    <td><?= $escaper->escapeHtml($label('kind', $row['document'])) ?> #<?= (int)$row['record_id'] ?></td>
+                    <td><?= (int)$row['store_id'] ?></td>
+                    <td><?= $escaper->escapeHtml($row['transport'] . ' / ' . $row['printer']) ?></td>
+                    <td><?= $escaper->escapeHtml(__(ucfirst($row['status']))) ?></td>
+                    <td><?= (int)$row['attempt'] ?></td>
+                    <td><?= $escaper->escapeHtml($row['reference'] ?: __(ucfirst(str_replace('_', ' ', $row['reason'])))) ?></td>
+                    <td>
+                    <?php if ($row['status'] === 'failed'): ?>
+                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/retryPrint')) ?>">
+                            <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
+                            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($data['formKey']) ?>">
+                            <button type="submit"><?= $escaper->escapeHtml(__('Queue again')) ?></button>
+                        </form>
+                    <?php endif ?>
+                    </td>
+                </tr>
+            <?php endforeach ?>
+            </tbody>
+        </table></div>
+    </section>
+    <?php endif ?>
     <?php if ($plan): ?>
     <section class="kkj-plan">
         <h2><?= $escaper->escapeHtml(__('Prepare a background print job')) ?></h2>
@@ -111,7 +156,7 @@ $pagination = static function ($page) use ($escaper) {
         </div>
     </section>
     <section id="kkj-history">
-        <header><div><h2><?= $escaper->escapeHtml(__('Export history')) ?></h2>
+        <header><div><h2><?= $escaper->escapeHtml(__('Document Center · Export history')) ?></h2>
             <p><?= $escaper->escapeHtml($data['audit'] ? __('All operators and channels · Up to 5,000 matching events per CSV') : __('Your events · Up to 5,000 matching events per CSV')) ?></p>
         </div><a class="kkj-action" href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/export', ['_query' => $filters])) ?>"><?= $escaper->escapeHtml(__('Download filtered CSV')) ?></a></header>
         <form class="kkj-fields" method="get" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/index')) ?>">
@@ -139,7 +184,7 @@ $pagination = static function ($page) use ($escaper) {
             <?php else: ?>
                 <div class="kkj-scroll"><table>
                     <thead><tr>
-                        <?php foreach ([__('Time (UTC)'), __('Event'), __('Channel'), __('Document'), __('Format'), __('Records'), __('Size'), __('Operator'), __('Job')] as $heading): ?>
+                        <?php foreach ([__('Time (UTC)'), __('Event'), __('Channel'), __('Document'), __('Format'), __('Records'), __('Size'), __('Operator'), __('Job'), __('Reference'), __('Profile / revision'), __('Actions')] as $heading): ?>
                             <th scope="col"><?= $escaper->escapeHtml($heading) ?></th>
                         <?php endforeach ?>
                     </tr></thead>
@@ -152,6 +197,24 @@ $pagination = static function ($page) use ($escaper) {
                             <?php endforeach ?>
                             <td><?= (int)$row['total'] ?></td><td><?= $escaper->escapeHtml($size($row['bytes'])) ?></td>
                             <td><?= (int)$row['owner_id'] ?: '—' ?></td><td><?= (int)$row['job_id'] ?: '—' ?></td>
+                            <td><?= $escaper->escapeHtml($row['reference'] ?? '—') ?></td>
+                            <td><?= !empty($row['profile_id']) && isset($row['reference'])
+                                ? (int)$row['profile_id'] . ' / ' . (int)$row['profile_revision'] : '—' ?></td>
+                            <td>
+                                <?php if (!empty($row['printable'])): ?>
+                                    <a href="<?= $escaper->escapeUrl($block->getUrl('kkpdf/printout/view', [
+                                        'id' => (int)$row['record_id'], 'type' => $row['kind'],
+                                        'format' => $row['format'] === 'pdf' ? '' : $row['format']
+                                    ])) ?>"><?= $escaper->escapeHtml(__('Print again')) ?></a>
+                                <?php endif ?>
+                                <?php if (!empty($row['original'])): ?>
+                                    <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kkpdf/jobs/original')) ?>">
+                                        <input type="hidden" name="event_id" value="<?= (int)$row['event_id'] ?>">
+                                        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($data['formKey']) ?>">
+                                        <button type="submit"><?= $escaper->escapeHtml(__('Download original')) ?></button>
+                                    </form>
+                                <?php endif ?>
+                            </td>
                         </tr>
                     <?php endforeach ?>
                     </tbody>

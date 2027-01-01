@@ -231,7 +231,7 @@ final class Mapper
                 $net,
                 $tax,
                 $rate,
-                $settings,
+                Evidence::item($orderItem, $rate, $settings),
                 $buyerVat
             );
             $rows += $row;
@@ -359,7 +359,7 @@ final class Mapper
             'sku' => $sku,
             'name' => $name,
             'qty' => $qty,
-            'unit' => 'C62',
+            'unit' => $settings['unit'] ?? 'C62',
             'net' => $net,
             'category' => $category,
             'rate' => $rate,

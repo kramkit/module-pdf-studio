@@ -12,14 +12,15 @@ class Connections
     public function __construct(
         private ManagerInterface $events,
         private array $orderFields = [],
-        private array $itemFields = []
+        private array $itemFields = [],
+        private ?Ecosystem $ecosystem = null
     ) {
     }
 
     public function options(string $source): array
     {
         $map = match ($source) {
-            'custom_order' => $this->orderFields,
+            'custom_order' => $this->ecosystemOptions() + $this->orderFields,
             'custom_item' => $this->itemFields,
             default => []
         };
@@ -39,25 +40,40 @@ class Connections
             return [];
         }
         $map = $this->options($source);
+        $ecosystem = $source === 'custom_order' ? $this->ecosystemOptions() : [];
         $selected = [];
+        $connected = [];
         foreach ($profile['data_fields'] ?? [] as $field) {
             if ($field['source'] === $source && isset($map[$field['code']])) {
-                $selected[$field['code']] = $record->getData($field['code']);
+                $code = $field['code'];
+                if (isset($ecosystem[$code])) {
+                    $connected[] = $code;
+                } else {
+                    $selected[$code] = $record->getData($code);
+                }
             }
         }
-        if (!$selected) {
-            return [];
+        if ($selected) {
+            $transport = new DataObject($selected);
+            $this->events->dispatch('kramkit_pdf_sales_fields', [
+                'source' => $source, 'record' => $record, 'document' => $document, 'values' => $transport
+            ]);
+            $selected = array_intersect_key($transport->getData(), $selected) + array_fill_keys(array_keys($selected), null);
         }
-        $transport = new DataObject($selected);
-        $this->events->dispatch('kramkit_pdf_sales_fields', [
-            'source' => $source, 'record' => $record, 'document' => $document, 'values' => $transport
-        ]);
+        if ($connected) {
+            $selected += $this->ecosystem->values($profile, $record, $document, $connected);
+        }
         $values = [];
-        foreach (array_keys($selected) as $code) {
+        foreach ($selected as $code => $value) {
             $values[$source . '.' . $code] = [
-                'label' => (string)__($map[$code]), 'value' => Fields::plain($transport->getData($code))
+                'label' => (string)__($map[$code]), 'value' => Fields::plain($value)
             ];
         }
         return $values;
+    }
+
+    private function ecosystemOptions(): array
+    {
+        return $this->ecosystem?->options() ?? [];
     }
 }

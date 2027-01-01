@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KramKit\PdfStudio\Controller\Account;
 
 use Magento\Framework\App\Action\HttpGetActionInterface;
-use Magento\Customer\Controller\AccountInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Customer\Model\Session;
@@ -17,7 +16,8 @@ use KramKit\PdfStudio\Model\Documents;
 use KramKit\PdfStudio\Model\Settings;
 use Psr\Log\LoggerInterface;
 
-class Download implements HttpGetActionInterface, AccountInterface
+// The account-page interceptor can return void for guests. This download must always return a result.
+class Download implements HttpGetActionInterface
 {
     public function __construct(
         private RequestInterface $request,
@@ -37,13 +37,19 @@ class Download implements HttpGetActionInterface, AccountInterface
 
     public function execute()
     {
-        $type = (string) $this->request->getParam('type');
-        $id = (int) $this->request->getParam('id');
-        $format = (string) $this->request->getParam('format', '');
-        if ($format !== '' && (!in_array($type, ['invoice', 'creditmemo'], true) || !in_array($format, ['facturx', 'xrechnung', 'facturx_xml'], true))) {
+        if (!$this->session->isLoggedIn() || (int)$this->session->getCustomerId() < 1) {
             return $this->results->create(ResultFactory::TYPE_FORWARD)->forward('noroute');
         }
-        if (!$this->session->isLoggedIn() || $id <= 0 || !in_array($type, ['order', 'invoice', 'shipment', 'creditmemo'], true)) {
+        $type = $this->request->getParam('type');
+        $rawId = $this->request->getParam('id');
+        $format = $this->request->getParam('format', '') ?? '';
+        if ((!is_string($rawId) && !is_int($rawId))
+            || !preg_match('/\A[1-9][0-9]{0,9}\z/', (string)$rawId)
+            || !in_array($type, ['order', 'invoice', 'shipment', 'creditmemo'], true)) {
+            return $this->results->create(ResultFactory::TYPE_FORWARD)->forward('noroute');
+        }
+        $id = (int)$rawId;
+        if ($format !== '' && (!in_array($type, ['invoice', 'creditmemo'], true) || !in_array($format, ['facturx', 'xrechnung', 'facturx_xml'], true))) {
             return $this->results->create(ResultFactory::TYPE_FORWARD)->forward('noroute');
         }
         try {

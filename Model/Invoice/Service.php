@@ -60,6 +60,17 @@ class Service
 
     public function export(string $format, object $invoice, ?array $profile = null): string
     {
+        return $this->renderDocument($format, $invoice, $profile);
+    }
+
+    /** Validate the current rendering without issuing, delivering or exposing a file. */
+    public function checkSize(string $format, object $invoice): int
+    {
+        return strlen($this->renderDocument($format, $invoice, null));
+    }
+
+    private function renderDocument(string $format, object $invoice, ?array $profile): string
+    {
         return $this->withDocument($invoice, [$format], function ($data, $storeId) use ($invoice, $format, $profile) {
             $profile ??= $this->profiles->resolve($this->documents->context($data['type'] ?? 'invoice', $invoice));
             $logo = '';
@@ -106,6 +117,10 @@ class Service
             throw new LocalizedException(__('Select an allowed order reference field.'));
         }
         $data = $this->mapper->map($invoice, $options);
+        if (($options['evidence'] ?? '') === '1') {
+            $credit = $invoice instanceof Creditmemo;
+            $data = Evidence::apply($data, $credit ? $invoice->getInvoice() : $invoice, $credit);
+        }
         $data['has_discount'] = (float)$invoice->getDiscountAmount() != 0;
         $data['seller'] = array_intersect_key($options, array_flip([
             'name', 'street', 'city', 'postcode', 'country', 'vat_id', 'contact', 'phone'

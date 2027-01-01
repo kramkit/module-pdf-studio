@@ -3,23 +3,28 @@ declare(strict_types=1);
 
 namespace KramKit\PdfStudio\Model\Queue;
 
+use KramKit\PdfStudio\Model\Profile\Repository as Profiles;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Lock\Backend\Database;
 
 class Repository
 {
     private const TABLE = 'kramkit_pdf_job';
     private const CHUNKS = 'kramkit_pdf_chunk';
     private const PIECE = 524288;
+    private array $activeLocks = [];
 
     public function __construct(
         private ResourceConnection $db,
         private ScopeConfigInterface $config,
         private EncryptorInterface $encryptor,
         private Policy $policy,
-        private Journal $journal
+        private Journal $journal,
+        private Profiles $profiles,
+        private Database $locks
     ) {
     }
 
@@ -29,10 +34,11 @@ class Repository
         if ($owner < 1) {
             throw new LocalizedException(__('Sign in before queuing a print job.'));
         }
+        $profiles = $this->profiles->publishedSnapshot(Policy::layoutTypes($type), Payload::MAX_REVISIONS);
         $hours = max(1, min(168, (int)($this->config->getValue('kramkit_pdf/history/hours') ?: 24)));
         $data = [
             'owner_id' => $owner, 'kind' => $type, 'format' => $format, 'status' => 'queued',
-            'total' => count($records), 'selection' => json_encode($records, JSON_THROW_ON_ERROR),
+            'total' => count($records), 'selection' => Payload::encode($records, $profiles),
             'attempt' => 0, 'progress' => 0, 'lease' => '', 'reason' => '', 'bytes' => 0,
             'expires_at' => gmdate('Y-m-d H:i:s', time() + $hours * 3600)
         ];
@@ -68,22 +74,67 @@ class Repository
     /** Compare and swap prevents simultaneous cron and CLI claims from sharing an output. */
     public function claim(): ?array
     {
-        $db = $this->db->getConnection();
-        $table = $this->db->getTableName(self::TABLE);
-        $rows = $db->fetchAll($db->select()->from($table)->where('status = ?', 'queued')
-            ->where('expires_at > ?', gmdate('Y-m-d H:i:s'))->order('job_id ASC')->limit(5));
-        foreach ($rows as $job) {
-            $change = [
-                'status' => 'running', 'lease' => bin2hex(random_bytes(16)), 'attempt' => (int)$job['attempt'] + 1,
-                'updated_at' => gmdate('Y-m-d H:i:s')
-            ];
-            if ($db->update($table, $change, ['job_id = ?' => $job['job_id'], 'status = ?' => 'queued',
-                'expires_at > ?' => gmdate('Y-m-d H:i:s')])) {
-                $this->journal->record($job, 'started');
-                return array_replace($job, $change);
+        foreach ($this->queued() as $job) {
+            if ($claimed = $this->claimRow($job)) {
+                return $claimed;
             }
         }
         return null;
+    }
+
+    /** Hold the same lock used by maintenance from before claiming through completion. */
+    public function process(callable $build): string
+    {
+        foreach ($this->queued() as $job) {
+            $outcome = $this->withLock($job, function () use ($job, $build): ?string {
+                $claimed = $this->claimRow($job);
+                return $claimed ? $build($claimed) : null;
+            });
+            if ($outcome !== null) {
+                return $outcome;
+            }
+        }
+        return 'idle';
+    }
+
+    private function queued(): array
+    {
+        $db = $this->db->getConnection();
+        return $db->fetchAll($db->select()->from($this->db->getTableName(self::TABLE))->where('status = ?', 'queued')
+            ->where('expires_at > ?', gmdate('Y-m-d H:i:s'))->order('job_id ASC')->limit(5));
+    }
+
+    private function claimRow(array $job): ?array
+    {
+        $db = $this->db->getConnection();
+        $now = gmdate('Y-m-d H:i:s');
+        $change = [
+            'status' => 'running', 'lease' => bin2hex(random_bytes(16)), 'attempt' => (int)$job['attempt'] + 1,
+            'updated_at' => $now
+        ];
+        if ($db->update($this->db->getTableName(self::TABLE), $change, [
+            'job_id = ?' => $job['job_id'], 'status = ?' => 'queued', 'attempt = ?' => $job['attempt'], 'expires_at > ?' => $now
+        ])) {
+            $this->journal->record($job, 'started');
+            return array_replace($job, $change);
+        }
+        return null;
+    }
+
+    private function withLock(array $job, callable $work): mixed
+    {
+        // Database locks are shared across workers and last for the lifetime of the connection.
+        $name = 'kkpdf-job-' . $this->db->getTablePrefix() . '/' . (int)$job['job_id'];
+        if (isset($this->activeLocks[$name]) || !$this->locks->lock($name, 0)) {
+            return null;
+        }
+        $this->activeLocks[$name] = true;
+        try {
+            return $work();
+        } finally {
+            unset($this->activeLocks[$name]);
+            $this->locks->unlock($name);
+        }
     }
 
     public function progress(array $job, int $count): bool
@@ -160,7 +211,7 @@ class Repository
         if ($job['status'] !== 'ready') {
             throw new LocalizedException(__('This archive is not ready.'));
         }
-        $this->policy->validate($job['kind'], $job['format'], json_decode($job['selection'], true, 8, JSON_THROW_ON_ERROR));
+        $this->policy->validate($job['kind'], $job['format'], Payload::decode($job['selection'], $job['kind'])['records']);
         $db = $this->db->getConnection();
         $out = '';
         for ($i = 0; $i < ceil((int)$job['bytes'] / self::PIECE); $i++) {
@@ -196,7 +247,7 @@ class Repository
             ], $where);
             $status = 'cancelled';
         } elseif ($action === 'retry' && $job['status'] === 'failed' && (int)$job['attempt'] < 3) {
-            $this->policy->validate($job['kind'], $job['format'], json_decode($job['selection'], true, 8, JSON_THROW_ON_ERROR));
+            $this->policy->validate($job['kind'], $job['format'], Payload::decode($job['selection'], $job['kind'])['records']);
             $done = $db->update($table, [
                 'status' => 'queued', 'reason' => '', 'progress' => 0, 'updated_at' => gmdate('Y-m-d H:i:s')
             ], $where);
@@ -217,19 +268,23 @@ class Repository
         $table = $this->db->getTableName(self::TABLE);
         $now = gmdate('Y-m-d H:i:s');
         foreach ($db->fetchAll($db->select()->from($table)->where('expires_at <= ?', $now)->limit(100)) as $job) {
-            if ($db->delete($table, ['job_id = ?' => $job['job_id'], 'expires_at <= ?' => $now])) {
-                $this->journal->record($job, 'expired');
-            }
+            $this->withLock($job, function () use ($job, $db, $table, $now): void {
+                if ($db->delete($table, ['job_id = ?' => $job['job_id'], 'expires_at <= ?' => $now])) {
+                    $this->journal->record($job, 'expired');
+                }
+            });
         }
         $stale = gmdate('Y-m-d H:i:s', time() - 1800);
         foreach ($db->fetchAll($db->select()->from($table)->where('status = ?', 'running')
             ->where('updated_at < ?', $stale)->limit(100)) as $job) {
-            if ($db->update($table, ['status' => 'failed', 'reason' => 'stale', 'lease' => '', 'updated_at' => $now], [
-                'job_id = ?' => $job['job_id'], 'lease = ?' => $job['lease'], 'status = ?' => 'running',
-                'updated_at < ?' => $stale
-            ])) {
-                $this->journal->record($job, 'failed');
-            }
+            $this->withLock($job, function () use ($job, $db, $table, $now, $stale): void {
+                if ($db->update($table, ['status' => 'failed', 'reason' => 'stale', 'lease' => '', 'updated_at' => $now], [
+                    'job_id = ?' => $job['job_id'], 'lease = ?' => $job['lease'], 'status = ?' => 'running',
+                    'updated_at < ?' => $stale
+                ])) {
+                    $this->journal->record($job, 'failed');
+                }
+            });
         }
         $this->journal->purge();
     }

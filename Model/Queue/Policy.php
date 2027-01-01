@@ -50,6 +50,15 @@ class Policy
         throw new LocalizedException(__('Choose a supported print job type.'));
     }
 
+    public static function layoutTypes(string $type): array
+    {
+        return match ($type) {
+            'packet' => ['order', ...Schema::CHILD],
+            'pickrun' => ['pick'],
+            default => [$type]
+        };
+    }
+
     public static function ids(array $input): array
     {
         if (!$input || count($input) > self::MAX_RECORDS) {

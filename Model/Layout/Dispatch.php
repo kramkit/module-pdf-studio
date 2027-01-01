@@ -5,7 +5,6 @@ namespace KramKit\PdfStudio\Model\Layout;
 
 use Magento\Framework\Exception\LocalizedException;
 use Mpdf\Mpdf;
-use Mpdf\PageFormat;
 
 /** Detachable labels attached to the original document pages. */
 final class Dispatch
@@ -241,10 +240,7 @@ final class Dispatch
 
     private static function paper(array $profile): array
     {
-        $size = $profile['paper'] === 'custom'
-            ? [min($profile['width'], $profile['height']), max($profile['width'], $profile['height'])]
-            : array_map(static fn(float $points): float => $points / Mpdf::SCALE, PageFormat::getSizeFromName($profile['paper']));
-        return $profile['orientation'] === 'L' ? array_reverse($size) : $size;
+        return Paper::size($profile);
     }
 
     private static function bandTop(float $height, int $margin, int $band): float

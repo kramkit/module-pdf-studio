@@ -132,7 +132,9 @@ final class Cii
         $xml->writeElement('ram:CityName', $party['city']);
         $xml->writeElement('ram:CountryID', $party['country']);
         $xml->endElement();
-        if ($party['email'] !== '') {
+        if (!$seller && isset($party['gln'])) {
+            $this->nested($xml, 'URIUniversalCommunication', 'URIID', $party['gln'], ['schemeID' => '0088']);
+        } elseif ($party['email'] !== '') {
             $this->nested($xml, 'URIUniversalCommunication', 'URIID', $party['email'], ['schemeID' => 'EM']);
         }
         if ($party['vat_id'] !== '') {
@@ -178,6 +180,12 @@ final class Cii
         $xml->endElement();
         foreach ($data['taxes'] as $tax) {
             $this->tax($xml, $tax, true);
+        }
+        if (isset($data['period_start'], $data['period_end'])) {
+            $xml->startElement('ram:BillingSpecifiedPeriod');
+            $this->date($xml, 'StartDateTime', $data['period_start']);
+            $this->date($xml, 'EndDateTime', $data['period_end']);
+            $xml->endElement();
         }
         if ($data['due'] !== '0.00') {
             $xml->startElement('ram:SpecifiedTradePaymentTerms');

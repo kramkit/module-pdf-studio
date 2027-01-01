@@ -121,10 +121,15 @@
                     <label>Supply date field (BT-72)</label>
                     <comment>Optional Magento invoice field containing the actual delivery or service date as YYYY-MM-DD. When configured, a missing or invalid date blocks export.</comment>
                 </field>
+                <field id="evidence" translate="label comment" type="select" sortOrder="175" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Use structured invoice and order item fields</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Requires stored kkpdf_unit on each priced order item and kkpdf_vat_category for untaxed items. Accepts invoice billing period and allocated prepayment. See the handbook before enabling.</comment>
+                </field>
                 <field id="zero_category" translate="label comment" type="select" sortOrder="180" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>VAT treatment of zero-rate lines</label>
                     <source_model>KramKit\PdfStudio\Model\Invoice\Options</source_model>
-                    <comment>Applies to all zero-rate lines, including untaxed shipping with no recorded rate. Keep the review option for mixed treatments.</comment>
+                    <comment>Applies to zero-rate shipping and, unless structured fields are enabled, all untaxed items. Keep Stop and review for unknown treatments.</comment>
                 </field>
                 <field id="exemption_reason" translate="label comment" type="text" sortOrder="190" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>VAT exemption reason</label>
@@ -147,12 +152,17 @@
                 </field>
             </group>
             <group id="archive" translate="label comment" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Original invoice PDFs</label>
-                <comment>Applies to ordinary invoices issued through PDF Studio. The encrypted archive contains customer data. Use the archive CLI commands to export or purge individual originals.</comment>
+                <label>Document originals</label>
+                <comment>The encrypted archive contains customer data. Use the archive CLI commands to export or purge individual originals.</comment>
                 <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Preserve the first issued invoice PDF</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Eligible reprints use the original bytes. PDFs can be up to 8 MiB. Originals are retained until purged or the corresponding invoice is deleted.</comment>
+                </field>
+                <field id="electronic" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Preserve electronic invoices and credit notes</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Keep issued Factur-X and XRechnung documents encrypted until explicitly purged. Previews are excluded. Review your retention and backup policy before enabling.</comment>
                 </field>
             </group>
             <group id="history" translate="label comment" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
@@ -167,6 +177,52 @@
                     <label>Keep export history for days</label>
                     <comment>Use 1 to 365 days. The log stores operational metadata without customer names, addresses or document contents.</comment>
                     <validate>validate-digits validate-digits-range digits-range-1-365</validate>
+                </field>
+            </group>
+            <group id="printing" translate="label comment" sortOrder="45" showInDefault="0" showInWebsite="0" showInStore="1">
+                <label>Automatic printing</label>
+                <comment>Configure each store view. Printed documents may contain customer information.</comment>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Enable automatic printing</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="rules" translate="label comment" type="textarea" sortOrder="20" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Print rules</label>
+                    <backend_model>KramKit\PdfStudio\Model\Printing\RuleConfig</backend_model>
+                    <comment>Enter up to twelve rules in a JSON array. Each rule needs event, group, document, transport and printer. Use * for any customer group.</comment>
+                </field>
+                <field id="printnode_key" translate="label comment" type="obscure" sortOrder="30" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>PrintNode API key</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <comment>Required only for PrintNode rules. Magento stores the key encrypted.</comment>
+                </field>
+            </group>
+            <group id="connections" translate="label comment" sortOrder="50" showInDefault="0" showInWebsite="0" showInStore="1">
+                <label>KramKit document fields</label>
+                <comment>Allow optional fields for this store. Select the fields in a profile before publishing. Review their values in each delivery channel.</comment>
+                <field id="request_quote" translate="label" type="select" sortOrder="10" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Request Quote reference and revision</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="gift_tender" translate="label" type="select" sortOrder="20" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Gift Cards tender amount</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="eu_vat" translate="label" type="select" sortOrder="30" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>EU VAT note</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="checkout_fields" translate="label" type="select" sortOrder="40" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Approved Checkout Fields answers</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="order_editor" translate="label" type="select" sortOrder="50" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Order Editor change date</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="shipment_tracking" translate="label" type="select" sortOrder="60" showInDefault="0" showInWebsite="0" showInStore="1">
+                    <label>Shipment Tracking status</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
             </group>
         </section>

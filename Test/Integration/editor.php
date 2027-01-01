@@ -18,9 +18,10 @@ foreach (array_keys(Schema::TYPES) as $type) {
     $samples[$type] = Fields::illustration($sample->data($type));
 }
 echo json_encode([
+    'collections' => \KramKit\PdfStudio\Model\Layout\Collections::all(),
     'defaults' => $defaults, 'samples' => $samples, 'types' => Schema::TYPES, 'columns' => Schema::COLUMNS,
     'themes' => Schema::THEMES, 'labelTypes' => Labels::TYPES, 'barcodes' => Barcode::TYPES,
     'profiles' => [], 'catalog' => [], 'fonts' => ['dejavusans' => 'DejaVu Sans'],
     'stores' => ['All stores'], 'groups' => ['Any group'], 'canPublish' => true, 'canInvoice' => true,
-    'urls' => ['preview' => '/preview', 'settings' => '/settings']
+    'urls' => ['preview' => '/preview', 'lookup' => '/lookup', 'save' => '/save', 'settings' => '/settings']
 ], JSON_THROW_ON_ERROR);

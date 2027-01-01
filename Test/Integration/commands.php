@@ -28,7 +28,7 @@ try {
         $result = $test->getDisplay();
         echo $result;
         if ($status !== 0 || !str_contains($result, 'PASS Magento encryption round trip')
-            || !str_contains($result, 'PASS Six PDF Studio tables')
+            || !str_contains($result, 'PASS Nine PDF Studio tables')
             || preg_match_all('/^PASS [a-z]+ \(\d+ pages, /m', $result) < count(\KramKit\PdfStudio\Model\Profile\Schema::TYPES)) {
             throw new RuntimeException('Sample rendering failed with an empty translation cache.');
         }

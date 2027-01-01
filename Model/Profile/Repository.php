@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace KramKit\PdfStudio\Model\Profile;
 
+use KramKit\PdfStudio\Model\Queue\RenderContext;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -11,9 +12,19 @@ class Repository
 {
     private const PROFILES = 'kramkit_pdf_profile';
     private const REVISIONS = 'kramkit_pdf_revision';
+    private const MATCH_FIELDS = [
+        'type' => true, 'store_id' => true, 'group_id' => true, 'country' => true,
+        'payment_method' => true, 'priority' => true
+    ];
+    private ?array $snapshot = null;
+    private array $snapshotRules = [];
 
-    public function __construct(private ResourceConnection $db, private Schema $schema, private Matcher $matcher)
-    {
+    public function __construct(
+        private ResourceConnection $db,
+        private Schema $schema,
+        private Matcher $matcher,
+        private RenderContext $renderContext
+    ) {
     }
 
     private function query(string $column)
@@ -32,9 +43,60 @@ class Repository
         $query = $this->query('published')->where('p.live_type = ?', $context['type']);
         $candidates = [];
         foreach ($this->db->getConnection()->fetchAll($query) as $row) {
-            $candidates[(int)$row['profile_id']] = $this->schema->decode($row['payload'], true);
+            $id = (int)$row['profile_id'];
+            $candidates[$id] = $this->schema->decode($row['payload'], true) + [
+                '_profile_id' => $id, '_profile_revision' => (int)$row['published']
+            ];
         }
         return $candidates;
+    }
+
+    /** Capture the current edition references for each applicable type in a single query. */
+    public function publishedSnapshot(array $types, int $limit): array
+    {
+        $db = $this->db->getConnection();
+        $rows = $db->fetchAll($db->select()->from($this->db->getTableName(self::PROFILES), ['profile_id', 'published', 'live_type'])
+            ->where('live_type IN (?)', $types)->where('published > ?', 0)->order('profile_id ASC')->limit($limit + 1));
+        if (count($rows) > $limit) {
+            throw new LocalizedException(__('The job has too many layout rules. Review the published profiles before retrying.'));
+        }
+        $snapshot = [];
+        foreach ($rows as $row) {
+            $snapshot[$row['live_type']][(int)$row['profile_id']] = (int)$row['published'];
+        }
+        return $snapshot;
+    }
+
+    public function withSnapshot(?array $references, callable $render): mixed
+    {
+        $previous = $this->snapshot;
+        $previousRules = $this->snapshotRules;
+        $this->snapshot = $references;
+        $this->snapshotRules = [];
+        try {
+            return $render();
+        } finally {
+            $this->snapshot = $previous;
+            $this->snapshotRules = $previousRules;
+        }
+    }
+
+    private function snapshotCandidates(string $type): array
+    {
+        if (isset($this->snapshotRules[$type])) {
+            return $this->snapshotRules[$type];
+        }
+        $candidates = [];
+        foreach ($this->snapshot[$type] ?? [] as $id => $revision) {
+            $config = $this->revision($id, $revision);
+            if ($config['type'] !== $type) {
+                throw new LocalizedException(__('The saved layout revision has a different document type. Queue the documents again.'));
+            }
+            $candidates[$id] = array_intersect_key($config, self::MATCH_FIELDS) + [
+                '_profile_id' => $id, '_profile_revision' => $revision
+            ];
+        }
+        return $this->snapshotRules[$type] = $candidates;
     }
 
     /** Explain a hypothetical publication without writing a revision or returning order data. */
@@ -58,11 +120,24 @@ class Repository
 
     public function resolve(array $context): array
     {
-        $profile = $this->matcher->select($this->candidates($context), $context);
-        if (!$profile && $context['type'] === 'terms') {
+        $type = $context['type'];
+        $pinned = $this->snapshot !== null;
+        $candidates = $pinned ? $this->snapshotCandidates($type) : $this->candidates($context);
+        $profile = $this->matcher->select($candidates, $context);
+        if ($profile) {
+            $id = $profile['_profile_id'];
+            $revision = $profile['_profile_revision'];
+            unset($profile['_profile_id'], $profile['_profile_revision']);
+            if ($pinned) {
+                $profile = $this->revision($id, $revision);
+            }
+            $this->renderContext->profile($id, $revision);
+            return $profile;
+        }
+        if ($type === 'terms') {
             throw new LocalizedException(__('Publish terms for this store and audience first.'));
         }
-        return $profile ?? $this->schema->defaults($context['type']);
+        return $this->schema->defaults($type);
     }
 
     public function all(?int $id = null): array

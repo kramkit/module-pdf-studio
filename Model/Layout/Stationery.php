@@ -62,14 +62,13 @@ final class Stationery
         if ($p['header_background'] !== 'none') {
             $padding = array_map(static fn($v) => max(3, $v), $padding);
         }
-        $sizes = ['A4' => [210, 297], 'A5' => [148, 210], 'Letter' => [215.9, 279.4], 'Legal' => [215.9, 355.6]];
-        $size = $sizes[$p['paper']] ?? [$p['width'], $p['height']];
-        $width = $p['orientation'] === 'L' ? max($size) : min($size);
+        [$width] = Paper::size($p);
         $available = $width - 2 * $p['margin'];
         $inner = $available - $padding[1] - $padding[3] - match ($p['stationery']) {
             'frame' => 2 * $weight, 'rail' => $weight, default => 0
         };
-        $stacked = $p['header_layout'] === 'stacked' || ($p['header_layout'] === 'theme' && $p['theme'] === 'atelier');
+        $stacked = Paper::receipt($p) || $p['header_layout'] === 'stacked'
+            || ($p['header_layout'] === 'theme' && $p['theme'] === 'atelier');
         $logoSpace = $p['logo_placement'] === 'separate' || $stacked ? $inner : $inner * 0.46;
         if ($p['header_layout'] === 'theme' && $p['theme'] === 'grid' && $p['logo_placement'] !== 'separate') {
             $logoSpace -= 6;

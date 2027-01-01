@@ -1,5 +1,19 @@
 # Change log
 
+## 1.0.0 — 2027-01-01
+
+- Reworked the Studio workspace with a full-screen mode, live PDF proofs, inline editing, selectable data, draft autosave and layout checks. Added Canvas guides, zoom, multiple selection, session locks, groups and layer copy.
+- Added 25 collections with rendered previews. Brand Kits link reviewed editions in one scope and stop on concurrent changes.
+- Added PDF Document Center, edition and record metadata, reprinting, attachment-failure review and original downloads. New batch jobs pin published layout revisions and check ownership before release.
+- Added opt-in store print rules, destination monitoring, a local print agent, thermal formats, Zebra stock labels, source-based picking and packing verification.
+- Added item units, VAT treatments, buyer GLN, billing periods, payment allocations, independent encrypted electronic originals and optional offline signing and validation tools.
+- Added private catalog volumes, indexed group and tier prices, linked contents, gallery, QR and comparison options, customer APIs and optional KramKit field providers.
+- Fixed keyboard saves during inline editing, stale previews and revisions after switching drafts, and overlapping Brand Kit requests.
+- Reject malformed automatic print rule lists. Treat an unverified PrintNode response as uncertain and allow the local agent to finish a handoff on shutdown. The strict readiness check now verifies both scheduled workers.
+- Select the latest applied Order Editor change by approval time and count Shipment Tracking packages awaiting their first scan.
+- Fixed guest account links returning a server error. Guest requests and malformed record IDs now return a missing page before any order lookup.
+- Upgrade the schema, dependencies, generated classes and static assets. Test store settings, optional modules and print destinations before enabling them. See [verification](docs/Verification.md).
+
 ## 0.6.0 — Product brochures and print layout controls
 
 - Added an illustrated brochure recipe and an importable catalog profile. Added cover indexing for small collections, separate product pages, scoped descriptions, larger local images and price-free public sheets.

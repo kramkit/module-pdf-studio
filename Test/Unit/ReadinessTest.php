@@ -13,14 +13,14 @@ final class ReadinessTest extends TestCase
     public function testDatabaseAndEncryptionFailuresKeepSensitiveMessagesPrivate(): void
     {
         $resource = $this->createMock(ResourceConnection::class);
-        $resource->expects(self::exactly(6))->method('getConnection')
+        $resource->expects(self::exactly(9))->method('getConnection')
             ->willThrowException(new \RuntimeException('private connection details'));
         $encryptor = $this->createMock(EncryptorInterface::class);
         $encryptor->expects(self::once())->method('encrypt')
             ->willThrowException(new \RuntimeException('private encryption details'));
         $probe = new Readiness($resource, $encryptor);
         $results = $probe->inspect(true);
-        self::assertSame(array_fill(0, 7, 'FAIL'), array_column($results, 0));
+        self::assertSame(array_fill(0, 10, 'FAIL'), array_column($results, 0));
         self::assertStringNotContainsString('private', json_encode($results, JSON_THROW_ON_ERROR));
         self::assertStringContainsString('kramkit_pdf_original', $results[4][1]);
     }

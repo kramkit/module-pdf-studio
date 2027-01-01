@@ -61,7 +61,7 @@ class Settings
     {
         $options = [];
         foreach (['name', 'street', 'city', 'postcode', 'country', 'vat_id', 'contact', 'phone', 'email_address',
-            'iban', 'methods', 'due_days', 'reference_field', 'date_field', 'zero_category', 'exemption_reason'] as $key) {
+            'iban', 'methods', 'due_days', 'reference_field', 'date_field', 'evidence', 'zero_category', 'exemption_reason'] as $key) {
             $options[$key] = trim((string)$this->config->getValue(
                 'kramkit_pdf/invoice/' . $key, ScopeInterface::SCOPE_STORE, $storeId
             ));

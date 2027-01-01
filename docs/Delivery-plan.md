@@ -43,9 +43,8 @@
 - Verify storefront price removal after changing sort order and column widths. Confirm a cover and five separate product pages, description cleanup and rejection of mixed stores.
 - Run schema, code compilation, static deployment, scheduler and document checks on isolated installations before repeating them against the merchant environment.
 
-## Next milestones
+## Version 1.0.0 acceptance
 
-- Add per-product units, multiple zero-rate treatments, additional recipient endpoint schemes and service periods with dedicated external validation fixtures.
-- Extend product specification blocks and support linked brand changes across multiple profiles with a publication review.
-- Add warehouse zoning and workload estimates for scheduled print runs. Test parallel throughput with store-specific media and document volumes.
-- Validate additional commerce editions, store locales, installed fonts, tax extensions, mail transports and external ERP workflows on their target environments.
+The [verification scope](Verification.md) records clean installations, upgrades from 0.6.0, production builds, private document access, print processing and the six optional data integrations. The editor and Live Preview were also checked in Magento Admin with sample and authorized invoice data.
+
+For each merchant deployment verify the nine tables, both scheduled workers, generated classes and en_US assets. Compare signed and unsigned copies with the actual recipient validators. Use a controlled mailbox and authorized print destinations. Verify the physical result, barcode scans, destination failure recovery and operator permissions. Test each enabled integration with the exact installed companion versions. Keep unverified channels disabled.

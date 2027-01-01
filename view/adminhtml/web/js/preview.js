@@ -280,7 +280,8 @@ define([
             var visible = model.conditionMatches(section.condition, sample, config);
             var view = visible ? sectionBody(section) : null;
             if (view) {
-                editable(el('div', '', 'kkpdf-paper-section').append(view), name, index).appendTo(content);
+                editable(el('div', '', 'kkpdf-paper-section').append(view), name, index)
+                    .attr({draggable: 'true', 'data-region': index}).appendTo(content);
             } else if (showHidden) {
                 editable(el('div', $t('%1 · Hidden in this sample').replace('%1', name), 'kkpdf-paper-hidden'),
                     name, index).appendTo(content);

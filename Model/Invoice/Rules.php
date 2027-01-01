@@ -54,7 +54,7 @@ final class Rules
             if (!Countries::exists($party['country'])) {
                 throw new LocalizedException(__('Check the two-letter country code for the %1.', $role));
             }
-            if (($role === 'seller' || $xrechnung || $party['email'] !== '')
+            if (($role === 'seller' || ($xrechnung && !isset($party['gln'])) || $party['email'] !== '')
                 && !filter_var($party['email'], FILTER_VALIDATE_EMAIL)) {
                 throw new LocalizedException(__('Enter a valid electronic address (email) for the %1.', $role));
             }
