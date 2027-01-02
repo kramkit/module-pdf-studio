@@ -2,6 +2,12 @@
 
 > [Guided demo](https://kramkit.com/extensions/pdf-studio/#demo) · [Screenshots](https://kramkit.com/extensions/pdf-studio/#extension-screenshots-title) · [Installation](https://kramkit.com/extensions/pdf-studio/#installation) · [Check compatibility](https://kramkit.com/tools/compatibility/) · [Request a free assessment](https://kramkit.com/assessment/?service=install&module=pdf-studio)
 
+## 1.0.1-rc.1 · Staging release
+
+Catalog PDFs validate the same image data they render. Unreadable files, images over 5 MiB and images over 16 million pixels are skipped.
+
+Test on a staging copy before production use. Use the normal Magento deployment process and clean the affected caches.
+
 A Magento 2 module for designing, routing, printing and delivering sales and catalog documents. Build conditional layouts, check routing and issue local PDF, Factur-X and XRechnung exports from versioned profiles. It starts with every delivery channel off.
 
 ## Studio 1.0.0

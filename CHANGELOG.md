@@ -1,5 +1,11 @@
 # Change log
 
+## 1.0.1-rc.1
+
+Catalog PDFs validate the same image data they render. Unreadable files, images over 5 MiB and images over 16 million pixels are skipped.
+
+Use the normal Magento deployment process and clean the affected caches. Verify this prerelease in staging.
+
 ## 1.0.0 — 2027-01-01
 
 - Reworked the Studio workspace with a full-screen mode, live PDF proofs, inline editing, selectable data, draft autosave and layout checks. Added Canvas guides, zoom, multiple selection, session locks, groups and layer copy.
